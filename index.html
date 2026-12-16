@@ -352,8 +352,8 @@ window.addEventListener('error',function(e){if(window.__pmReady)return;var v=doc
 <script>
 (function(){'use strict';
 /* HOW TO RELEASE AN UPDATE: change APP_VERSION below (e.g. '2026-12-16-3' -> '2026-12-16-4' or '1.0.1'), optionally set WHATS_NEW, and upload index.html. You do NOT need to change service-worker.js. */
-const APP_VERSION = '1.0.0';
-const WHATS_NEW = '';
+const APP_VERSION = '1.0.2';
+const WHATS_NEW = '• Rack Location Tracking: Assign rack, counter, or fridge locations when adding medicines and search by rack instantly in Inventory.';
 /* ============ helpers ============ */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -782,7 +782,7 @@ ACT['backup-now']=()=>doBackup();
 
 /* ============ inventory ============ */
 function invFiltered(){const q=UI.inv.q.trim().toLowerCase(),f=UI.inv.f;let list=DB.products.slice();
-  if(q){const ts=q.split(/\s+/);list=list.filter(p=>{const h=(p.name+' '+(p.generic||'')+' '+(p.company||'')+' '+p.batches.map(b=>b.no).join(' ')).toLowerCase();return ts.every(t=>h.includes(t));});}
+  if(q){const ts=q.split(/\s+/);list=list.filter(p=>{const h=(p.name+' '+(p.generic||'')+' '+(p.company||'')+' '+(p.rack||'')+' '+p.batches.map(b=>b.no).join(' ')).toLowerCase();return ts.every(t=>h.includes(t));});}
   if(f==='low')list=list.filter(p=>primaryStock(p)<=(p.minStock>0?p.minStock:S().lowStock));
   if(f==='out')list=list.filter(p=>pStock(p)===0);
   if(f==='exp')list=list.filter(p=>p.batches.some(b=>b.qty>0&&daysLeft(b.exp)<=S().expiryDays));
@@ -792,7 +792,7 @@ function invListHTML(){const list=invFiltered();if(!list.length)return `<div cla
   return `<div class="gt"><div class="row head" style="--cols:${cols}"><span>Product</span><span>In stock</span><span>Next expiry</span><span class="r">Sell price</span><span class="r">Stock value</span></div>`+
   list.slice(0,300).map(p=>{const fb=p.batches.filter(b=>b.qty>0).sort((a,b)=>a.exp<b.exp?-1:1)[0];const st=pStock(p);const val=p.batches.reduce((a,b)=>a+b.qty/pack(p)*b.buy,0);
     const low=primaryStock(p)<=(p.minStock>0?p.minStock:S().lowStock);
-    return `<div class="row click" style="--cols:${cols}" data-act="prod-open" data-pid="${p.id}"><div class="nm"><b>${esc(p.name)}</b><small>${esc([p.generic,p.company].filter(Boolean).join(' · '))||'&nbsp;'}</small></div>
+    return `<div class="row click" style="--cols:${cols}" data-act="prod-open" data-pid="${p.id}"><div class="nm"><b>${esc(p.name)}</b><small>${esc([p.generic,p.company,p.rack?'Rack: '+p.rack:''].filter(Boolean).join(' · '))||'&nbsp;'}</small></div>
     <div data-l="Stock"><b class="${st===0?'bad':low?'warn':''}">${st?fmtQty(p,st):'Out of stock'}</b> <small>${UNITS[p.unit].label}</small></div>
     <div data-l="Expiry">${fb?expPill(daysLeft(fb.exp)):'-'}</div>
     <div class="r num" data-l="Price">${fb?money(fb.sell):'-'}</div><div class="r num" data-l="Value">${money(val)}</div></div>`;}).join('')+`</div>${list.length>300?'<div class="empty">Showing first 300. Use search to narrow down.</div>':''}`;}
@@ -809,7 +809,7 @@ function batchTable(p){const bs=p.batches.slice().sort((a,b)=>a.exp<b.exp?-1:1);
   return `<div class="scroll-x"><table style="width:100%;border-collapse:collapse;font-size:.92rem"><thead><tr style="text-align:left;color:var(--ink2);font-size:.76rem;text-transform:uppercase"><th style="padding:6px">Batch</th><th>Expiry</th><th>Stock</th><th>Buy</th><th>Sell</th><th></th></tr></thead><tbody>${bs.map(b=>`<tr style="border-top:1px solid var(--line);${b.qty?'':'opacity:.55'}"><td style="padding:8px 6px"><b>${esc(b.no)}</b></td><td>${fmtExpiry(b.exp)} ${b.qty?expPill(daysLeft(b.exp)):''}</td><td>${b.qty?fmtQty(p,b.qty):'Empty'}</td><td class="num">${money(b.buy)}</td><td class="num">${money(b.sell)}</td>
   <td style="white-space:nowrap;text-align:right"><button class="btn sm" data-act="batch-edit" data-pid="${p.id}" data-bid="${b.id}">Edit</button> <button class="btn sm danger" data-act="batch-del" data-pid="${p.id}" data-bid="${b.id}">Delete</button></td></tr>`).join('')}</tbody></table></div>`;}
 function openProduct(pid){const p=getP(pid);if(!p)return;closeAllModals();
-  const m=openModal(`<h2>${esc(p.name)}</h2><div class="chips" style="margin-bottom:12px"><span class="pill brand">${UNITS[p.unit].label}${p.unit==='strip'?' · '+pack(p)+' tabs':''}</span>${p.generic?`<span class="pill">${esc(p.generic)}</span>`:''}${p.company?`<span class="pill">${esc(p.company)}</span>`:''}<span class="pill ${pStock(p)?'ok':'bad'}">${pStock(p)?fmtQty(p,pStock(p))+' in stock':'Out of stock'}</span></div>
+  const m=openModal(`<h2>${esc(p.name)}</h2><div class="chips" style="margin-bottom:12px"><span class="pill brand">${UNITS[p.unit].label}${p.unit==='strip'?' · '+pack(p)+' tabs':''}</span>${p.generic?`<span class="pill">${esc(p.generic)}</span>`:''}${p.company?`<span class="pill">${esc(p.company)}</span>`:''}${p.rack?`<span class="pill">Rack: ${esc(p.rack)}</span>`:''}<span class="pill ${pStock(p)?'ok':'bad'}">${pStock(p)?fmtQty(p,pStock(p))+' in stock':'Out of stock'}</span></div>
   ${batchTable(p)}<div class="mfoot" style="justify-content:space-between"><button class="btn danger" data-act="prod-del" data-pid="${p.id}">Delete product</button><span style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-act="prod-edit" data-pid="${p.id}">Edit details</button><button class="btn primary" data-act="batch-add" data-pid="${p.id}">+ Add batch</button></span></div>`,{wide:true,noFocus:true});return m;}
 function closeAllModals(){const r=$('#modal-root');while(r.lastElementChild)closeModal();}
 ACT['prod-open']=el=>openProduct(el.dataset.pid);
@@ -820,11 +820,13 @@ ACT['batch-del']=el=>{const p=getP(el.dataset.pid),b=p&&p.batches.find(x=>x.id==
 
 function openProductForm(pid){
   const base=pid?getP(pid):null;const names=DB.products.map(p=>`<option value="${esc(p.name)}">`).join('');
+  const racks=[...new Set(['Counter','Fridge',...DB.products.map(p=>p.rack).filter(Boolean)])].map(r=>`<option value="${esc(r)}">`).join('');
   const unit=base?base.unit:'strip';
   const m=openModal(`<h2>${base?'Add batch to '+esc(base.name):'Add product'}</h2>
   <form id="pf" class="stack" autocomplete="off">
     <label>Medicine name *<input name="name" list="dl-names" required value="${base?esc(base.name):''}" ${base?'readonly':''} placeholder="e.g. Napa 500mg Tablet"></label><datalist id="dl-names">${names}</datalist>
-    ${base?'':`<div class="two"><label>Generic name<input name="generic" placeholder="e.g. Paracetamol"></label><label>Company<input name="company" placeholder="Manufacturer"></label></div>`}
+    ${base?'':`<div class="two"><label>Generic name<input name="generic" placeholder="e.g. Paracetamol"></label><label>Company<input name="company" placeholder="Manufacturer"></label></div>
+    <label>Rack location<input name="rack" list="dl-racks" placeholder="A-12 / Counter / Fridge"></label><datalist id="dl-racks">${racks}</datalist>`}
     ${base?`<input type="hidden" name="unit" value="${base.unit}">`:`<fieldset><legend>You sell it as *</legend><div class="radios">${Object.keys(UNITS).map(k=>`<label><input type="radio" name="unit" value="${k}" ${k===unit?'checked':''}><span>${UNITS[k].label}</span></label>`).join('')}</div></fieldset>`}
     ${base?'':`<label id="packRow">Tablets in one strip<input name="pack" type="number" min="1" step="1" value="10" inputmode="numeric"></label>`}
     <hr class="sp" style="margin:4px 0">
@@ -852,7 +854,7 @@ function openProductForm(pid){
     if(daysLeft(exp)<0&&!confirm('This expiry date is in the past. Add it anyway?'))return;
     if(sell<buy&&!confirm('Selling price is lower than the buying price. Continue?'))return;
     let p=base||DB.products.find(x=>x.name.trim().toLowerCase()===name.toLowerCase()&&x.unit===d.unit);let merged=false;
-    if(!p){p={id:uid(),name,generic:(d.generic||'').trim(),company:(d.company||'').trim(),unit:d.unit,pack:d.unit==='strip'?Math.max(1,parseInt(d.pack)||10):1,loosePrice:0,minStock:0,batches:[],created:Date.now()};DB.products.push(p);}
+    if(!p){p={id:uid(),name,generic:(d.generic||'').trim(),company:(d.company||'').trim(),rack:(d.rack||'').trim(),unit:d.unit,pack:d.unit==='strip'?Math.max(1,parseInt(d.pack)||10):1,loosePrice:0,minStock:0,batches:[],created:Date.now()};DB.products.push(p);}
     else merged=!base;
     if(d.loose!==undefined&&d.unit==='strip')p.loosePrice=num(d.loose);
     if(d.min!==''&&d.min!==undefined)p.minStock=num(d.min);
@@ -866,10 +868,11 @@ function openProductForm(pid){
 ACT['prod-edit']=el=>{const p=getP(el.dataset.pid);if(!p)return;
   const m=openModal(`<h2>Edit ${esc(p.name)}</h2><form id="pe" class="stack"><label>Medicine name<input name="name" required value="${esc(p.name)}"></label>
   <div class="two"><label>Generic name<input name="generic" value="${esc(p.generic||'')}"></label><label>Company<input name="company" value="${esc(p.company||'')}"></label></div>
+  <label>Rack location<input name="rack" list="dl-racks-e" value="${esc(p.rack||'')}" placeholder="A-12 / Counter / Fridge"></label><datalist id="dl-racks-e">${[...new Set(['Counter','Fridge',...DB.products.map(x=>x.rack).filter(Boolean)])].map(r=>`<option value="${esc(r)}">`).join('')}</datalist>
   <div class="two"><label>Low-stock alert at<input name="min" type="number" min="0" value="${p.minStock||''}" placeholder="${S().lowStock}"></label>${p.unit==='strip'?`<label>Loose tablet price<input name="loose" inputmode="decimal" value="${p.loosePrice||''}" placeholder="Auto"></label>`:'<div></div>'}</div>
   <small>Sold as ${UNITS[p.unit].label}${p.unit==='strip'?' ('+pack(p)+' tablets per strip)':''}. This cannot be changed after stock is added. If it is wrong, delete the product and add it again.</small>
   <div class="mfoot"><button class="btn" type="button" data-act="close-modal">Cancel</button><button class="btn primary" type="submit">Save</button></div></form>`);
-  $('#pe',m).onsubmit=e=>{e.preventDefault();const d=formObj(e.target);p.name=d.name.trim()||p.name;p.generic=d.generic.trim();p.company=d.company.trim();p.minStock=num(d.min);if(d.loose!==undefined)p.loosePrice=num(d.loose);save();closeAllModals();openProduct(p.id);refresh();};};
+  $('#pe',m).onsubmit=e=>{e.preventDefault();const d=formObj(e.target);p.name=d.name.trim()||p.name;p.generic=d.generic.trim();p.company=d.company.trim();p.rack=(d.rack||'').trim();p.minStock=num(d.min);if(d.loose!==undefined)p.loosePrice=num(d.loose);save();closeAllModals();openProduct(p.id);refresh();};};
 ACT['batch-edit']=el=>{const p=getP(el.dataset.pid),b=p&&p.batches.find(x=>x.id===el.dataset.bid);if(!b)return;const k=pack(p),s=Math.floor(b.qty/k),r=Math.round((b.qty-s*k)*1000)/1000;
   const m=openModal(`<h2>Edit batch ${esc(b.no)}</h2><form id="be" class="stack"><div class="two keep"><label>Batch number<input name="no" required value="${esc(b.no)}"></label><label>Expiry date<input name="exp" required value="${fmtExpiry(b.exp)}"></label></div>
   <div class="two keep"><label>Stock (${uLabel(p)}s)<input name="qty" type="number" min="0" step="1" value="${s}"></label>${k>1?`<label>Extra loose tablets<input name="extra" type="number" min="0" max="${k-1}" step="1" value="${r}"></label>`:'<div></div>'}</div>
