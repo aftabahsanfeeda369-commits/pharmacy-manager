@@ -360,8 +360,8 @@ window.addEventListener('error',function(e){if(window.__pmReady)return;var v=doc
 <script>
 (function(){'use strict';
 /* HOW TO RELEASE AN UPDATE: change APP_VERSION below (e.g. '2026-12-16-3' -> '2026-12-16-4' or '1.0.1'), optionally set WHATS_NEW, and upload index.html. You do NOT need to change service-worker.js. */
-const APP_VERSION = '1.0.4';
-const WHATS_NEW = '• Per-Item Discount & Margin Guide: Set discount % per medicine and see each product’s real profit margin and max safe discount %.\n• Whole-Bill Loss Warning: Live profit indicator on New Bill with a warning if a discount pushes the bill below cost.\n• Larger Rack Guide Text: Easier-to-read rack location badges on the billing screen.';
+const APP_VERSION = '1.0.5';
+const WHATS_NEW = '• Fixed strip profit & loss calculation on the billing screen badge when selling by strip.';
 /* ============ helpers ============ */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -965,7 +965,7 @@ function updateTotals(){let ok=true;
       const unitCost=b.buy/pack(p)*(L.mode==='p'?pack(p):1);
       const sellPrice=num(L.price);
       const maxD=sellPrice>0?((sellPrice-unitCost)/sellPrice*100):0;
-      const lineCost=unitCost*lc.pcs;
+      const lineCost=b.buy/pack(p)*lc.pcs;
       const lineProfit=r2(lc.net-lineCost);
       if(lm){
         lm.hidden=false;
