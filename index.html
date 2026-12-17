@@ -166,8 +166,16 @@ svg.chart text{fill:var(--ink2);font:11px var(--font)}
 .cl{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
 .cl-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin-bottom:8px}
 .cl-top small{display:block}
-.cl-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,.9fr) minmax(0,1.1fr) minmax(0,1fr) auto;gap:10px;align-items:end}
-.cl-grid.nounit{grid-template-columns:minmax(0,1.7fr) minmax(0,1.1fr) minmax(0,1fr) auto}
+.cl-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.85fr) minmax(0,1.05fr) minmax(0,.9fr) minmax(0,.7fr) auto;gap:10px;align-items:end}
+.cl-grid.nounit{grid-template-columns:minmax(0,1.6fr) minmax(0,1.05fr) minmax(0,.9fr) minmax(0,.7fr) auto}
+.rack-pill{font-size:.96rem;padding:6px 12px;gap:6px;background:var(--surface);border:1px solid var(--line)}
+.cl-margin{display:inline-flex;align-items:center;gap:4px;font-size:.74rem;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--ok-soft);color:var(--ok);margin-left:4px}
+.cl-margin.warn{background:var(--warn-soft);color:var(--warn)}
+.cl-margin.bad{background:var(--bad-soft);color:var(--bad)}
+.margin-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:9px;font-size:.82rem;font-weight:650;background:var(--ok-soft);color:var(--ok)}
+.margin-bar.warn{background:var(--warn-soft);color:var(--warn)}
+.margin-bar.bad{background:var(--bad-soft);color:var(--bad)}
+.margin-bar small{color:inherit;opacity:.88;font-weight:600}
 .cl-total{text-align:right;min-width:84px}
 .cl-total span{display:block;font-size:.8rem;font-weight:600;color:var(--ink2)}
 .cl-total b{font-size:1.1rem;font-variant-numeric:tabular-nums}
@@ -352,8 +360,8 @@ window.addEventListener('error',function(e){if(window.__pmReady)return;var v=doc
 <script>
 (function(){'use strict';
 /* HOW TO RELEASE AN UPDATE: change APP_VERSION below (e.g. '2026-12-16-3' -> '2026-12-16-4' or '1.0.1'), optionally set WHATS_NEW, and upload index.html. You do NOT need to change service-worker.js. */
-const APP_VERSION = '1.0.3';
-const WHATS_NEW = '• Rack Guide in New Bill: Instantly see the rack location of every added medicine right on the billing screen (never shown on customer receipts).';
+const APP_VERSION = '1.0.4';
+const WHATS_NEW = '• Per-Item Discount & Margin Guide: Set discount % per medicine and see each product’s real profit margin and max safe discount %.\n• Whole-Bill Loss Warning: Live profit indicator on New Bill with a warning if a discount pushes the bill below cost.\n• Larger Rack Guide Text: Easier-to-read rack location badges on the billing screen.';
 /* ============ helpers ============ */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -845,7 +853,7 @@ function openProductForm(pid){
     const e=parseExpiry(f.exp.value);$('#expHint',f).textContent=f.exp.value?(e?'Expires '+fmtDate(new Date(e+'T00:00:00'))+(daysLeft(e)<0?' (already expired)':''):'Use MM/YYYY, for example 08/2028'):'';
     $('#expHint',f).className='hint '+(f.exp.value&&!e?'bad':'');
     const b=num(f.buy.value),s=num(f.sell.value);const mh=$('#marginHint',f);
-    if(b>0&&s>0){const p=s-b;mh.className='hint '+(p<0?'bad':'ok');mh.textContent=p<0?`Selling price is lower than buying price (loss ${fx(-p)} per ${UNITS[uu].u}).`:`Profit ${fx(p)} per ${UNITS[uu].u} (${(p/b*100).toFixed(1)}% margin)`;}else mh.textContent='';};
+    if(b>0&&s>0){const p=s-b;mh.className='hint '+(p<0?'bad':'ok');mh.textContent=p<0?`Selling price is lower than buying price (loss ${fx(-p)} per ${UNITS[uu].u}).`:`Profit ${fx(p)} per ${UNITS[uu].u} (${(p/s*100).toFixed(1)}% margin · max disc ${(p/s*100).toFixed(1)}%)`;}else mh.textContent='';};
   f.addEventListener('input',upd);f.addEventListener('change',upd);upd();
   f.onsubmit=e=>{e.preventDefault();const d=formObj(f);const name=d.name.trim();if(!name)return;
     const exp=parseExpiry(d.exp);if(!exp){toast('Enter the expiry as MM/YYYY','err');return;}
@@ -887,7 +895,7 @@ const METHODS=['Cash','bKash','Nagad','Card','Bank','Other'];
 const linePieces=(L,p)=>Math.round(num(L.qty)*(L.mode==='p'?pack(p):1)*1000)/1000;
 function addLine(pid){const p=getP(pid);if(!p)return;const f=fefo(p);if(!f.length){toast(pStock(p)>0?'Only expired stock is left for this medicine':'Out of stock','err');return;}
   const ex=CART.lines.find(L=>L.pid===pid&&L.bid===f[0].id&&L.mode==='p');if(ex){ex.qty=num(ex.qty)+1;}
-  else CART.lines.push({pid,bid:f[0].id,mode:'p',qty:1,price:defPrice(p,f[0],'p')});
+  else CART.lines.push({pid,bid:f[0].id,mode:'p',qty:1,price:defPrice(p,f[0],'p'),discPct:0});
   UI.bs.q='';UI.bs.sel=0;const q=$('#bsq');if(q){q.value='';q.focus();}hideResults();renderCartLines();}
 function hideResults(){const r=$('#bsRes');if(r){r.hidden=true;r.innerHTML='';}}
 function resItem(p,i,sel){const f=fefo(p)[0],st=pSellable(p);
@@ -917,30 +925,71 @@ function resetCart(){CART={lines:[],cust:null,discType:'amt',disc:'',recv:'',met
 function cartLineHTML(L,i){const p=getP(L.pid);if(!p)return '';
   const opts=p.batches.filter(b=>b.qty>0||b.id===L.bid).sort((a,b)=>a.exp<b.exp?-1:1).map(x=>`<option value="${x.id}" ${x.id===L.bid?'selected':''} ${isExp(x)?'disabled':''}>${esc(x.no)} · exp ${fmtExpiry(x.exp)} · ${fmtQty(p,x.qty)}${isExp(x)?' (expired)':''}</option>`).join('');
   const multi=p.unit==='strip'&&pack(p)>1;
-  return `<div class="cl" data-i="${i}"><div class="cl-top"><div><b>${esc(p.name)}</b>${p.rack?` <span class="pill brand">Rack: ${esc(p.rack)}</span>`:''}<small>${esc([p.generic,p.company].filter(Boolean).join(' · '))}</small></div><button class="xbtn" data-act="rm-line" data-i="${i}" aria-label="Remove">×</button></div>
+  return `<div class="cl" data-i="${i}"><div class="cl-top"><div><b>${esc(p.name)}</b>${p.rack?` <span class="pill brand">Rack: ${esc(p.rack)}</span>`:''}<span class="cl-margin" id="lm-${i}"></span><small>${esc([p.generic,p.company].filter(Boolean).join(' · '))}</small></div><button class="xbtn" data-act="rm-line" data-i="${i}" aria-label="Remove">×</button></div>
   <div class="cl-grid ${multi?'':'nounit'}"><label>Batch<select data-in="l-batch" data-i="${i}">${opts}</select></label>
   ${multi?`<label>Unit<select data-in="l-mode" data-i="${i}"><option value="p" ${L.mode==='p'?'selected':''}>Strip</option><option value="u" ${L.mode==='u'?'selected':''}>Loose tablet</option></select></label>`:''}
   <label>Qty<div class="stepper"><button type="button" data-act="qty-dec" data-i="${i}" aria-label="Less">−</button><input data-in="l-qty" data-i="${i}" inputmode="decimal" value="${L.qty}"><button type="button" data-act="qty-inc" data-i="${i}" aria-label="More">+</button></div></label>
   <label>Price<input data-in="l-price" data-i="${i}" inputmode="decimal" value="${L.price}"></label>
+  <label>Disc %<input data-in="l-disc" data-i="${i}" inputmode="decimal" placeholder="0" value="${num(L.discPct)?esc(L.discPct):''}"></label>
   <div class="cl-total"><span>Total</span><b id="lt-${i}"></b></div></div><div class="cl-warn" id="lw-${i}"></div></div>`;}
 function renderRackGuide(){const rg=$('#rackGuide');if(!rg)return;
   const items=[];const seen=new Set();
   for(const L of CART.lines){const p=getP(L.pid);if(p&&p.rack&&!seen.has(p.id)){seen.add(p.id);items.push({name:p.name,rack:p.rack});}}
-  rg.innerHTML=items.length?`<div class="card" style="margin-bottom:10px;padding:10px 14px;background:var(--brand-soft);border-color:transparent"><div class="sec-h" style="color:var(--brand-d);margin-bottom:4px">Pick from racks</div><div class="chips">${items.map(x=>`<span class="pill" style="background:var(--surface)"><b>${esc(x.name)}</b> → ${esc(x.rack)}</span>`).join('')}</div></div>`:'';}
+  rg.innerHTML=items.length?`<div class="card" style="margin-bottom:10px;padding:10px 14px;background:var(--brand-soft);border-color:transparent"><div class="sec-h" style="color:var(--brand-d);margin-bottom:4px">Pick from racks</div><div class="chips">${items.map(x=>`<span class="pill rack-pill"><b>${esc(x.name)}</b> → ${esc(x.rack)}</span>`).join('')}</div></div>`:'';}
 function renderCartLines(){const el=$('#cartLines');if(!el)return;
   renderRackGuide();
   el.innerHTML=CART.lines.length?CART.lines.map(cartLineHTML).join(''):`<div class="card empty"><h3>Cart is empty</h3><p>Search for a medicine above and tap it to add. Press Enter to add the first match.</p></div>`;updateTotals();}
-function cartCalc(){let sub=0;for(const L of CART.lines)sub+=r2(num(L.qty)*num(L.price));sub=r2(sub);
+function lineCalc(L,p){
+  const qty=num(L.qty),price=num(L.price),gross=r2(qty*price);
+  const dp=Math.max(0,Math.min(100,num(L.discPct)));
+  const da=r2(gross*dp/100);
+  const net=r2(Math.max(0,gross-da));
+  const pcs=p?linePieces(L,p):qty;
+  return{gross,discPct:dp,discAmt:da,net,pcs};
+}
+function cartCalc(){let sub=0,cost=0,itemDisc=0;
+  for(const L of CART.lines){const p=getP(L.pid),b=p&&p.batches.find(x=>x.id===L.bid);const lc=lineCalc(L,p);sub+=lc.net;itemDisc+=lc.discAmt;if(p&&b)cost+=b.buy/pack(p)*lc.pcs;}
+  sub=r2(sub);cost=r2(cost);itemDisc=r2(itemDisc);
   let d=CART.discType==='pct'?r2(sub*Math.min(100,num(CART.disc))/100):r2(num(CART.disc));d=Math.max(0,Math.min(d,sub));const total=r2(sub-d);
-  const recv=CART.recv===''?total:num(CART.recv);const paid=Math.min(recv,total),change=r2(Math.max(0,recv-total)),due=r2(total-paid);return{sub,d,total,recv,paid,change,due};}
+  const profit=r2(total-cost);
+  const maxDiscAmt=r2(Math.max(0,sub-cost));
+  const maxDiscPct=sub>0?Math.max(0,(sub-cost)/sub*100):0;
+  const recv=CART.recv===''?total:num(CART.recv);const paid=Math.min(recv,total),change=r2(Math.max(0,recv-total)),due=r2(total-paid);
+  return{sub,d,itemDisc,total,cost,profit,maxDiscAmt,maxDiscPct,recv,paid,change,due};}
 function updateTotals(){let ok=true;
-  CART.lines.forEach((L,i)=>{const p=getP(L.pid),b=p&&p.batches.find(x=>x.id===L.bid);const t=$('#lt-'+i),w=$('#lw-'+i);if(!t)return;t.textContent=money(r2(num(L.qty)*num(L.price)));
-    let msg='',bad=false;if(!p||!b){msg='This item is no longer available';bad=true;}else{const used=CART.lines.filter(x=>x.bid===L.bid).reduce((a,x)=>a+linePieces(x,p),0);
-      if(used>b.qty+1e-9){msg=`Only ${fmtQty(p,b.qty)} in this batch`;bad=true;}else if(!(num(L.qty)>0)){msg='Enter a quantity';bad=true;}else if(!Number.isInteger(linePieces(L,p))){msg='Quantity must be whole tablets';bad=true;}
-      else{const dd=daysLeft(b.exp);if(dd<=S().expiryDays)msg=dd<=30?`Expires in ${dd} day${dd===1?'':'s'}`:`Expires ${fmtExpiry(b.exp)}`;if(num(L.price)<b.buy/pack(p)*(L.mode==='p'?pack(p):1)-1e-9)msg+=(msg?' · ':'')+'Price is below cost';}}
+  CART.lines.forEach((L,i)=>{const p=getP(L.pid),b=p&&p.batches.find(x=>x.id===L.bid);const t=$('#lt-'+i),w=$('#lw-'+i),lm=$('#lm-'+i);if(!t)return;
+    const lc=lineCalc(L,p);t.textContent=money(lc.net);
+    let msg='',bad=false;
+    if(!p||!b){msg='This item is no longer available';bad=true;if(lm)lm.hidden=true;}
+    else{
+      const unitCost=b.buy/pack(p)*(L.mode==='p'?pack(p):1);
+      const sellPrice=num(L.price);
+      const maxD=sellPrice>0?((sellPrice-unitCost)/sellPrice*100):0;
+      const lineCost=unitCost*lc.pcs;
+      const lineProfit=r2(lc.net-lineCost);
+      if(lm){
+        lm.hidden=false;
+        if(lineProfit<-0.004){lm.className='cl-margin bad';lm.textContent=`Loss ${money(-lineProfit)} (max disc ${Math.max(0,maxD).toFixed(1)}%)`;}
+        else if(maxD<5){lm.className='cl-margin warn';lm.textContent=`Max disc ${maxD.toFixed(1)}% · Profit ${money(lineProfit)}`;}
+        else{lm.className='cl-margin';lm.textContent=`Max disc ${maxD.toFixed(1)}% · Profit ${money(lineProfit)}`;}
+      }
+      const used=CART.lines.filter(x=>x.bid===L.bid).reduce((a,x)=>a+linePieces(x,p),0);
+      if(used>b.qty+1e-9){msg=`Only ${fmtQty(p,b.qty)} in this batch`;bad=true;}else if(!(num(L.qty)>0)){msg='Enter a quantity';bad=true;}else if(!Number.isInteger(lc.pcs)){msg='Quantity must be whole tablets';bad=true;}
+      else{const dd=daysLeft(b.exp);if(dd<=S().expiryDays)msg=dd<=30?`Expires in ${dd} day${dd===1?'':'s'}`:`Expires ${fmtExpiry(b.exp)}`;
+        if(lineProfit<-0.004)msg+=(msg?' · ':'')+'Selling below cost';}}
     w.textContent=msg;w.className='cl-warn'+(bad?' bad':'');if(bad)ok=false;});
   UI.cartOk=ok;
   const c=cartCalc();const set=(id,v)=>{const e=$(id);if(e)e.textContent=v;};set('#sSub',money(c.sub));set('#sTot',money(c.total));
+  const mb=$('#sMargin');
+  if(mb){
+    if(!CART.lines.length){mb.hidden=true;}
+    else{
+      mb.hidden=false;
+      if(c.profit<-0.004){mb.className='margin-bar bad';mb.innerHTML=`<span>⚠ Selling at a loss of <b>${money(-c.profit)}</b></span><small>Max safe disc: ${c.maxDiscPct.toFixed(1)}% (${money(c.maxDiscAmt)})</small>`;}
+      else if(c.profit<c.sub*0.05){mb.className='margin-bar warn';mb.innerHTML=`<span>Profit: <b>${money(c.profit)}</b></span><small>Max safe disc: ${c.maxDiscPct.toFixed(1)}% (${money(c.maxDiscAmt)})</small>`;}
+      else{mb.className='margin-bar';mb.innerHTML=`<span>Profit: <b>${money(c.profit)}</b></span><small>Max safe disc: ${c.maxDiscPct.toFixed(1)}% (${money(c.maxDiscAmt)})</small>`;}
+    }
+  }
   const chg=$('#sChg');if(chg){chg.innerHTML=c.due>0?`<span>Due</span><b class="warn">${money(c.due)}</b>`:c.change>0?`<span>Change to return</span><b class="ok">${money(c.change)}</b>`:`<span>Paid in full</span><b class="ok">${money(c.paid)}</b>`;}
   const sv=$('#saveBtns');if(sv)$$('button',sv).forEach(b=>b.disabled=!CART.lines.length);}
 function renderSummary(){const el=$('#cartSummary');if(!el)return;
@@ -948,6 +997,7 @@ function renderSummary(){const el=$('#cartSummary');if(!el)return;
   <div class="stack" style="gap:10px"><div class="sumrow"><span>Subtotal</span><b id="sSub" class="num"></b></div>
   <label>Discount<div class="inline"><input data-in="disc" inputmode="decimal" placeholder="0" value="${esc(CART.disc)}"><select data-in="disc-type" aria-label="Discount type"><option value="amt" ${CART.discType==='amt'?'selected':''}>${esc(S().currency)}</option><option value="pct" ${CART.discType==='pct'?'selected':''}>%</option></select></div></label>
   <div class="sumrow total"><span>Total</span><b id="sTot"></b></div>
+  <div id="sMargin" class="margin-bar" hidden></div>
   <label>Amount received<div class="inline"><input data-in="recv" inputmode="decimal" placeholder="Exact amount" value="${esc(CART.recv)}"><button class="btn" type="button" data-act="recv-exact">Exact</button></div></label>
   <div class="sumrow" id="sChg"></div>
   <div class="two keep"><label>Payment<select data-in="method">${METHODS.map(x=>`<option ${x===CART.method?'selected':''}>${x}</option>`).join('')}</select></label><label>Note<input data-in="note" value="${esc(CART.note)}" placeholder="Optional"></label></div></div>
@@ -962,6 +1012,7 @@ ACT['recv-exact']=()=>{CART.recv='';const i=$('[data-in=recv]');if(i)i.value='';
 const LI=el=>CART.lines[+el.dataset.i];
 INP['l-qty']=el=>{const L=LI(el);if(L){L.qty=el.value.replace(/,/g,'');updateTotals();}};
 INP['l-price']=el=>{const L=LI(el);if(L){L.price=el.value.replace(/,/g,'');updateTotals();}};
+INP['l-disc']=el=>{const L=LI(el);if(L){L.discPct=el.value.replace(/,/g,'');updateTotals();}};
 INP['l-batch']=el=>{const L=LI(el),p=getP(L.pid);if(!L)return;L.bid=el.value;const b=p.batches.find(x=>x.id===L.bid);L.price=defPrice(p,b,L.mode);renderCartLines();};
 INP['l-mode']=el=>{const L=LI(el),p=getP(L.pid);if(!L)return;L.mode=el.value;const b=p.batches.find(x=>x.id===L.bid);L.price=defPrice(p,b,L.mode);L.qty=1;renderCartLines();};
 ACT['rm-line']=el=>{CART.lines.splice(+el.dataset.i,1);renderCartLines();};
@@ -979,7 +1030,7 @@ ACT['cust-pick']=el=>{CART.cust=el.dataset.cid;renderCust();updateTotals();const
 ACT['cust-clear']=()=>{CART.cust=null;renderCust();updateTotals();};
 ACT['cust-new-bill']=()=>openCustForm(null,c=>{CART.cust=c.id;renderCust();});
 
-function makeItem(L,p,b){const pcs=linePieces(L,p);return{pid:p.id,bid:b.id,name:p.name,generic:p.generic||'',batchNo:b.no,exp:b.exp,unit:L.mode==='p'?uLabel(p):'tab',qty:num(L.qty),pieces:pcs,price:num(L.price),line:r2(num(L.qty)*num(L.price)),cps:b.buy/pack(p),returned:0};}
+function makeItem(L,p,b){const lc=lineCalc(L,p);return{pid:p.id,bid:b.id,name:p.name,generic:p.generic||'',batchNo:b.no,exp:b.exp,unit:L.mode==='p'?uLabel(p):'tab',qty:num(L.qty),pieces:lc.pcs,price:num(L.price),discPct:lc.discPct,discAmt:lc.discAmt,line:lc.net,cps:b.buy/pack(p),returned:0};}
 function commitBill(items,o){const n=++DB.counters.bill;let sub=0,cost=0;for(const i of items){sub+=i.line;cost+=i.cps*i.pieces;const p=getP(i.pid),b=p&&p.batches.find(x=>x.id===i.bid);if(b)b.qty=Math.max(0,Math.round((b.qty-i.pieces)*1000)/1000);}
   sub=r2(sub);let d=o.discType==='pct'?r2(sub*Math.min(100,num(o.disc))/100):r2(num(o.disc));d=Math.max(0,Math.min(d,sub));const total=r2(sub-d);
   const recv=o.recv===''||o.recv==null?total:num(o.recv);const paid=Math.min(recv,total);
@@ -990,6 +1041,7 @@ function finishSale(print){const c=CART;if(!c.lines.length)return;
   updateTotals();if(!UI.cartOk){toast('Fix the highlighted items first','err');return;}
   const items=[];for(const L of c.lines){const p=getP(L.pid),b=p&&p.batches.find(x=>x.id===L.bid);if(!p||!b){toast('An item is no longer in stock','err');return;}if(isExp(b)){toast(`${p.name} batch ${b.no} is expired`,'err');return;}items.push(makeItem(L,p,b));}
   const cc=cartCalc();if(cc.due>0.004&&!c.cust){toast('Choose a customer to record the due amount','err');const q=$('#custq');if(q)q.focus();return;}
+  if(cc.profit<-0.004&&!confirm(`Warning: This bill is selling at a loss of ${money(-cc.profit)} (total ${money(cc.total)} is below cost ${money(cc.cost)}).\n\nSave this bill anyway?`))return;
   const bill=commitBill(items,c);saveNow();
   resetCart();renderCartLines();renderSummary();renderNav();
   toast('Bill '+bill.no+' saved','ok');
