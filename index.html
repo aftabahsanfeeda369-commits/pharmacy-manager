@@ -351,6 +351,7 @@ body{overscroll-behavior-y:contain}
 <nav class="tabbar" id="tabBar"></nav>
 <div id="modal-root"></div>
 <div id="toasts"></div>
+<div id="loginScreen" class="lock-screen" hidden></div>
 <div id="lockScreen" class="lock-screen" hidden></div>
 <noscript><p style="padding:24px">Please turn on JavaScript to use Pharmacy Manager.</p></noscript>
 <script>
@@ -360,8 +361,8 @@ window.addEventListener('error',function(e){if(window.__pmReady)return;var v=doc
 <script>
 (function(){'use strict';
 /* HOW TO RELEASE AN UPDATE: change APP_VERSION below (e.g. '2026-12-16-3' -> '2026-12-16-4' or '1.0.1'), optionally set WHATS_NEW, and upload index.html. You do NOT need to change service-worker.js. */
-const APP_VERSION = '1.0.5';
-const WHATS_NEW = '• Fixed strip profit & loss calculation on the billing screen badge when selling by strip.';
+const APP_VERSION = '1.0.6';
+const WHATS_NEW = '• Google Sign-In Gate: New or signed-out devices sign in with an approved Google account once to access the app. Returning users stay signed in automatically (works offline too).';
 /* ============ helpers ============ */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1638,7 +1639,8 @@ const GS={signed:false,state:'off',err:'',email:lsGet('pm_gemail')||'',token:nul
 const saveMeta=()=>lsSet('pm_sync',JSON.stringify(GS.meta));
 const hasData=d=>!!(d.products.length||d.bills.length||d.customers.length||d.returns.length||d.payments.length||d.writeoffs.length);
 const dirty=()=>!!GS.meta.pending||(GS.meta.base==null?hasData(DB):num(DB.modified)!==num(GS.meta.base));
-const uiBusy=()=>LOCK.locked||$('#modal-root').children.length>0||(UI.page==='bill'&&CART.lines.length>0)||(UI.page==='returns'&&RET.lines.length>0);
+let LOGIN_LOCK=false;
+const uiBusy=()=>LOGIN_LOCK||LOCK.locked||$('#modal-root').children.length>0||(UI.page==='bill'&&CART.lines.length>0)||(UI.page==='returns'&&RET.lines.length>0);
 const netErr=m=>Object.assign(new Error(m||'No internet connection'),{net:true,plain:true});
 const authErr=m=>Object.assign(new Error(m||'Google sign-in has expired'),{auth:true,plain:true});
 
@@ -1973,6 +1975,41 @@ ACT['gd-keep-local']=async el=>{const c=GS.conflict;if(!c||GS.busy)return;
   }catch(e){gdFail(e);toast(msgOf(e,'That did not work'),'err');}
   finally{GS.busy=false;GS.interactive=false;btns.forEach(b=>{if(b.isConnected)b.disabled=false;});if(redo)syncRun({user:true});}};
 
+function loginGateNeeded(){return location.protocol!=='file:'&&!!clientId()&&!GS.signed;}
+function loginGateShow(err){
+  const el=$('#loginScreen');if(!el)return;
+  LOGIN_LOCK=true;el.hidden=false;document.body.classList.add('noscroll');
+  el.innerHTML=`<div class="lock-card"><div class="logo">℞</div><h2 style="margin-bottom:6px">${esc(S().shopName||'Pharmacy Manager')}</h2>
+  <p class="muted" style="margin:0 0 18px">Sign in with your approved Google account to continue.</p>
+  <button class="btn primary lg" type="button" id="loginGateBtn" style="width:100%;justify-content:center">Sign in with Google</button>
+  <div class="hint ${err?'bad':''}" id="loginGateErr" style="margin:12px 0 0">${esc(err||'')}</div></div>`;
+  const btn=$('#loginGateBtn',el),msg=$('#loginGateErr',el);
+  btn.onclick=async()=>{
+    if(!navigator.onLine){msg.className='hint bad';msg.textContent='You are offline. Connect to the internet to sign in.';return;}
+    btn.disabled=true;btn.textContent='Opening Google Sign-In…';msg.className='hint';msg.textContent='';
+    try{
+      await loadGIS();
+      await requestToken('select_account');
+      GS.signed=true;lsSet('pm_gsigned','1');
+      await gdWhoAmI();
+      gdStartTimers();setSync('syncing');
+      loginGateHide();
+      toast('Signed in to Google','ok');
+      await syncRun({user:true});
+    }catch(e){
+      btn.disabled=false;btn.textContent='Sign in with Google';
+      msg.className='hint bad';msg.textContent=msgOf(e,'Sign-in failed. Make sure your Gmail is approved and try again.');
+    }
+  };
+}
+function loginGateHide(){
+  LOGIN_LOCK=false;
+  const el=$('#loginScreen');if(!el)return;
+  el.hidden=true;el.innerHTML='';
+  if(!LOCK.locked&&!$('#modal-root').children.length)document.body.classList.remove('noscroll');
+  if(UPD.pend&&!UPD.modal&&!updBusy())updPrompt();
+}
+
 /* ---- buttons ---- */
 ACT['gd-signin']=async()=>{
   if(location.protocol==='file:'){toast(SETUP_MSG,'err');return;}
@@ -1980,7 +2017,7 @@ ACT['gd-signin']=async()=>{
   if(!navigator.onLine){toast('You are offline. Connect to the internet to sign in.','err');return;}
   try{await loadGIS();}catch(e){toast(msgOf(e),'err');return;}
   try{await requestToken('select_account');}catch(e){toast(msgOf(e,'Sign-in failed. Please try again.'),'err');return;}
-  GS.signed=true;lsSet('pm_gsigned','1');await gdWhoAmI();gdStartTimers();setSync('syncing');toast('Signed in to Google','ok');
+  GS.signed=true;lsSet('pm_gsigned','1');await gdWhoAmI();gdStartTimers();loginGateHide();setSync('syncing');toast('Signed in to Google','ok');
   await syncRun({user:true});};
 ACT['gd-reconnect']=async()=>{
   if(!navigator.onLine){toast('You are offline. Reconnect when the internet is back.','err');return;}
@@ -1998,7 +2035,7 @@ ACT['gd-signout']=()=>{
   GS.signed=false;GS.email='';GS.meta={};GS.conflict=null;GS.authLost=false;GS.waiting=false;GS.snaps=null;GS.silentNext=0;
   ['pm_gsigned','pm_gemail','pm_sync'].forEach(k=>lsSet(k,null));
   clearTimeout(GS.timer);clearInterval(GS.poll);GS.poll=null;if(GS.cmodal)closeModal(GS.cmodal);
-  setSync('off');toast('Signed out of Google');};
+  setSync('off');toast('Signed out of Google');if(loginGateNeeded())loginGateShow('');};
 /* Restore from Google Drive: reuses the file-restore flow, which asks for confirmation and saves a safety copy of the current data first */
 ACT['gd-restore']=async()=>{
   if(!GS.signed){toast('Sign in to Google first.','err');return;}
@@ -2021,7 +2058,8 @@ function gdInit(){if(GS.inited)return;GS.inited=true;
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&GS.signed&&!GS.busy&&!GS.conflict&&navigator.onLine&&Date.now()-(GS.meta.at||0)>20000){GS.silentNext=0;syncRun();}});
   window.addEventListener('hashchange',()=>{if(GS.waiting)syncSchedule();});
   GS.signed=lsGet('pm_gsigned')==='1'&&!!clientId()&&location.protocol!=='file:';
-  if(!GS.signed){GS.state='off';return;}
+  if(!GS.signed){GS.state='off';if(loginGateNeeded())loginGateShow('');return;}
+  loginGateHide();
   try{const t=JSON.parse(sessionStorage.getItem('pm_gtok')||'null');if(t&&t.t&&t.exp>Date.now()+60000){GS.token=t.t;GS.exp=t.exp;}}catch(e){}
   GS.state=navigator.onLine?'syncing':'offline';gdStartTimers();
   if(!navigator.onLine)return;
@@ -2041,7 +2079,7 @@ function swAsk(w){return new Promise(res=>{if(!w){res(null);return;}let done=fal
   setTimeout(()=>fin(null),2500);});}
 async function updLoadVer(){UPD.ver=APP_VERSION;UPD.verTried=true;updUI();return UPD.ver;}
 /* the popup must never appear in the middle of a bill, a return, a form (modal) or a restore */
-function updBusy(){return LOCK.locked||$('#modal-root').children.length>0||(UI.page==='bill'&&CART.lines.length>0)||(UI.page==='returns'&&RET.lines.length>0)||UPD.restoring||GS.interactive||UPD.busy;}
+function updBusy(){return LOGIN_LOCK||LOCK.locked||$('#modal-root').children.length>0||(UI.page==='bill'&&CART.lines.length>0)||(UI.page==='returns'&&RET.lines.length>0)||UPD.restoring||GS.interactive||UPD.busy;}
 async function updWaiting(w){if(!w||UPD.waiting===w)return;UPD.waiting=w;
   w.addEventListener('statechange',()=>{if(w.state==='redundant'&&UPD.waiting===w){UPD.waiting=null;UPD.newVer='';UPD.newNote='';UPD.pend=false;if(UPD.modal)closeModal(UPD.modal);updUI();}});
   const r=await swAsk(w);if(UPD.waiting!==w)return;UPD.newVer=(r&&r.version)||'';UPD.newNote=(r&&r.note)||'';
