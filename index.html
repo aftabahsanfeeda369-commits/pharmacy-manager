@@ -140,6 +140,45 @@ button.pillbtn{cursor:pointer;font:inherit;font-size:.76rem;font-weight:700;min-
 .ab-btn:active{transform:translateY(0)}
 .ab-x{width:30px;height:30px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--ink2);display:grid;place-items:center;cursor:pointer;font-size:1.1rem;line-height:1;transition:background .15s ease,color .15s ease}
 .ab-x:hover{background:var(--surface2);color:var(--ink);border-color:var(--line)}
+/* AI Box Scanner */
+.scan-card{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:linear-gradient(135deg,var(--surface) 0%,var(--surface2) 100%);display:flex;flex-direction:column;gap:10px;position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.scan-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--brand);border-radius:14px 0 0 14px}
+.scan-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.scan-head{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.scan-ico{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:none;background:var(--brand-soft);color:var(--brand);overflow:hidden}
+.scan-ico svg{width:20px;height:20px}
+.scan-ico img{width:100%;height:100%;object-fit:cover;display:block}
+.scan-txt{min-width:0;display:flex;flex-direction:column;gap:1px}
+.scan-txt b{font-size:.93rem;color:var(--ink);line-height:1.25}
+.scan-txt small{font-size:.78rem;color:var(--ink2);line-height:1.3}
+.scan-btns{display:flex;gap:7px;flex-wrap:wrap;flex:none}
+.scan-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:.82rem;font-weight:650;cursor:pointer;transition:transform .12s ease,border-color .15s ease,background .15s ease}
+.scan-btn svg{width:15px;height:15px;flex:none}
+.scan-btn:hover{border-color:var(--brand);transform:translateY(-1px)}
+.scan-btn.primary{background:var(--brand);border-color:var(--brand);color:var(--on-brand);box-shadow:0 2px 8px rgba(11,110,114,.22)}
+.scan-btn.primary:hover{opacity:.94}
+.scan-btn:disabled{opacity:.55;cursor:wait;transform:none}
+.scan-bar{height:3px;border-radius:999px;background:var(--brand-soft);overflow:hidden;position:relative}
+.scan-bar::after{content:"";position:absolute;inset:0;width:45%;border-radius:999px;background:var(--brand);animation:scanSlide 1.15s ease-in-out infinite}
+@keyframes scanSlide{0%{transform:translateX(-110%)}100%{transform:translateX(240%)}}
+.scan-chips{display:flex;gap:6px;flex-wrap:wrap}
+.scan-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:.72rem;font-weight:650;background:var(--ok-soft);color:var(--ok)}
+.scan-chip.warn{background:var(--warn-soft);color:var(--warn)}
+.scan-note{font-size:.8rem;color:var(--ink2);line-height:1.35}
+.scan-note.err{color:var(--bad)}
+.scan-note.warn{color:var(--warn)}
+.scan-match{border:1px solid var(--brand);background:var(--brand-soft);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.scan-match-h{font-size:.83rem;font-weight:650;color:var(--ink);line-height:1.3}
+.scan-match-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.scan-match-info{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px}
+.scan-match-info b{font-size:.88rem;color:var(--ink)}
+.scan-match-info small{font-size:.76rem;color:var(--ink2)}
+.mrp-box{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:7px 10px;border-radius:10px;background:var(--surface2);border:1px dashed var(--line);margin-top:-2px}
+.mrp-box small{font-size:.76rem;color:var(--ink2);font-weight:600;margin-right:2px}
+.mrp-pill{border:1px solid var(--brand);background:var(--surface);color:var(--brand);border-radius:999px;padding:4px 10px;font-size:.78rem;font-weight:650;cursor:pointer;transition:background .15s ease,color .15s ease}
+.mrp-pill:hover,.mrp-pill.on{background:var(--brand);color:var(--on-brand)}
+.scan-hit{border-color:var(--brand)!important;box-shadow:0 0 0 2px var(--brand-soft)!important;transition:box-shadow .2s ease,border-color .2s ease}
+@media (max-width:720px){.scan-btns{width:100%}.scan-btn{flex:1;justify-content:center}}
 .ch-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
 .legend{display:flex;gap:16px;font-size:.85rem;color:var(--ink2);margin-top:6px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
@@ -380,8 +419,8 @@ window.addEventListener('error',function(e){if(window.__pmReady)return;var v=doc
 <script>
 (function(){'use strict';
 /* HOW TO RELEASE AN UPDATE: change APP_VERSION below (e.g. '2026-12-16-3' -> '2026-12-16-4' or '1.0.1'), optionally set WHATS_NEW, and upload index.html. You do NOT need to change service-worker.js. */
-const APP_VERSION = '1.0.7';
-const WHATS_NEW = '• Redesigned Local Backup Banner: Replaced the red warning bar with a calm, premium card featuring a Drive-synced status badge, Resume folder backup button, and session dismiss option.';
+const APP_VERSION = '1.0.8';
+const WHATS_NEW = '• AI Box Scanner: Snap a photo of any medicine box (Bengali or English print + stamped batch/expiry/MRP) inside Add product to auto-fill details, smart-match existing products, and use one-tap Pack MRP price buttons.';
 /* ============ helpers ============ */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -418,7 +457,7 @@ const daysLeft=iso=>Math.round((new Date(iso+'T00:00:00').getTime()-startOfDay(D
 const SDEF={shopName:'My Pharmacy',address:'',phone:'',license:'',currency:'৳',billPrefix:'B-',returnPrefix:'R-',
   paper:'58',paperW:58,paperH:0,marginMM:5,fontPt:10,bold:true,showBatch:true,showExp:false,
   footer:'Thank you. Get well soon!',footer2:'',autoPrint:false,
-  expiryDays:90,lowStock:10,weekStart:6,backupDays:7,theme:'auto',lastBackup:0,lastExpiryPopup:'',autoBackupOn:true,backupKeep:10,snapKeep:10,snapMinMin:30,lockOn:false,lockHash:'',lockSalt:'',lockTimeout:5,backupEncOn:false,backupEncPass:''};
+  expiryDays:90,lowStock:10,weekStart:6,backupDays:7,theme:'auto',lastBackup:0,lastExpiryPopup:'',autoBackupOn:true,backupKeep:10,snapKeep:10,snapMinMin:30,lockOn:false,lockHash:'',lockSalt:'',lockTimeout:5,backupEncOn:false,backupEncPass:'',scanRelayUrl:''};
 const DATA_VERSION=2; /* 1 = original format, 2 = adds "modified" timestamp and backup settings */
 const PAPER={'58':{n:'58 mm roll',w:58,h:0,m:5,pt:10,bold:true},'80':{n:'80 mm roll',w:80,h:0,m:4,pt:11,bold:true},
   'a4':{n:'A4 sheet',w:210,h:297,m:12,pt:11,bold:false},'a5':{n:'A5 sheet',w:148,h:210,m:10,pt:10,bold:false},
@@ -851,12 +890,128 @@ ACT['batch-add']=el=>openProductForm(el.dataset.pid);
 ACT['prod-del']=el=>{const p=getP(el.dataset.pid);if(!p)return;if(!confirm(`Delete "${p.name}" and all its batches?\nPast bills will keep their records.`))return;DB.products=DB.products.filter(x=>x.id!==p.id);save();closeAllModals();refresh();toast('Product deleted');};
 ACT['batch-del']=el=>{const p=getP(el.dataset.pid),b=p&&p.batches.find(x=>x.id===el.dataset.bid);if(!b)return;if(!confirm(`Delete batch ${b.no}?`))return;p.batches=p.batches.filter(x=>x.id!==b.id);save();openProduct(p.id);refresh();};
 
-function openProductForm(pid){
+
+/* ============ AI Box Scanner (Gemini Vision via Google Apps Script relay) ============ */
+const SCAN={lastUrl:''};
+function scanNorm(v){
+  return String(v||'').toLowerCase()
+    .replace(/\b(tablets?|tabs?|capsules?|caps?|suppositor(?:y|ies)|supp?|syrup|suspension|drops?|cream|ointment|gel|injection|inj|vial|ampoule|oral|solution|bp|usp|ip|mg|ml|mcg|gm|g)\b/g,' ')
+    .replace(/[^a-z0-9]+/g,' ').trim();
+}
+function scanTokens(v){return scanNorm(v).split(/\s+/).filter(Boolean);}
+function findScanMatches(d){
+  const qName=scanNorm(d.name), qRaw=String(d.name||'').trim().toLowerCase(), qGen=scanNorm(d.generic), qToks=scanTokens(d.name);
+  if(!qName&&!qRaw)return [];
+  const scored=[];
+  for(const p of DB.products){
+    const pRaw=String(p.name||'').trim().toLowerCase(), pName=scanNorm(p.name), pGen=scanNorm(p.generic), pToks=scanTokens(p.name);
+    let score=0;
+    if(pRaw&&qRaw&&pRaw===qRaw)score=100;
+    else if(pName&&qName&&pName===qName)score=92;
+    else if(pName&&qName&&(qName.startsWith(pName+' ')||pName.startsWith(qName+' ')))score=82;
+    else if(pName&&qName&&(qName.includes(pName)||pName.includes(qName))&&Math.min(pName.length,qName.length)>=3)score=74;
+    else if(pToks.length&&qToks.length){
+      const shared=pToks.filter(t=>qToks.includes(t));
+      if(shared.length){
+        const r=shared.length/Math.max(1,Math.min(pToks.length,qToks.length));
+        if(r>=0.5)score=Math.round(45+r*28);
+      }
+    }
+    if(score>0&&pGen&&qGen&&pGen===qGen)score=Math.min(100,score+10);
+    if(score>=55)scored.push({p,score});
+  }
+  scored.sort((a,b)=>b.score-a.score);
+  return scored.slice(0,3).map(x=>x.p);
+}
+function scanUrlOk(u){u=String(u||'').trim();return /^https:\/\/script\.google\.com\/.+\/exec(\?.*)?$/i.test(u);}
+function scanCardHTML(){
+  const u=String(S().scanRelayUrl||'').trim();
+  const ok=scanUrlOk(u);
+  return `<div class="card stack"><div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">AI Box Scanner</h3><span class="pill ${ok?'ok':'muted'}">${ok?'Ready':'Not configured'}</span></div>
+  <div class="hint" style="margin-top:-4px">Scan medicine boxes (Bengali or English print + stamped batch, expiry, and MRP) inside <b>Inventory → Add product</b>. Your Gemini API key stays private in your own Google Apps Script.</div>
+  <label>Scanner Relay URL (Google Apps Script <code>/exec</code>)<input type="url" data-in="set" data-k="scanRelayUrl" value="${esc(u)}" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" spellcheck="false"></label>
+  <div class="chips"><button class="btn" type="button" data-act="scan-test">Test connection</button></div>
+  <div class="hint">Images are compressed on your device before sending. Nothing is ever saved until you review and tap Save.</div></div>`;
+}
+ACT['scan-test']=async()=>{
+  const u=String(S().scanRelayUrl||'').trim();
+  if(!u){toast('Paste your Google Apps Script /exec URL first.','err');return;}
+  if(!scanUrlOk(u)){toast('That does not look like a valid Google Apps Script /exec URL.','err');return;}
+  try{
+    const r=await fetch(u,{method:'GET',cache:'no-store'});
+    const j=await r.json();
+    if(j&&j.ok)toast('Scanner relay is ready'+(j.model?' ('+j.model+')':''),'ok');
+    else toast((j&&j.message||j&&j.error)||'Relay replied, but API key may be missing.','err');
+  }catch(e){toast('Could not reach the relay URL. Check the URL and Make sure Access is set to Anyone.','err');}
+};
+function compressScanImage(file,maxEdge=1280,quality=0.82){
+  return new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(file);
+    const img=new Image();
+    img.onload=()=>{
+      try{
+        let w=img.naturalWidth||img.width, h=img.naturalHeight||img.height;
+        if(!w||!h){URL.revokeObjectURL(url);reject(new Error('Could not read image size'));return;}
+        const scale=Math.min(1,maxEdge/Math.max(w,h));
+        w=Math.max(1,Math.round(w*scale));h=Math.max(1,Math.round(h*scale));
+        const c=document.createElement('canvas');c.width=w;c.height=h;
+        const ctx=c.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
+        const dataUrl=c.toDataURL('image/jpeg',quality);
+        URL.revokeObjectURL(url);
+        resolve({dataUrl,base64:dataUrl.split(',')[1],mime:'image/jpeg'});
+      }catch(err){URL.revokeObjectURL(url);reject(err);}
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Could not open that photo. Try a JPG or PNG image.'));};
+    img.src=url;
+  });
+}
+function scanMrpButtons(d,curUnit){
+  const mrp=num(d&&d.mrp);
+  if(!(mrp>0))return '';
+  const packC=Math.max(0,Math.floor(num(d.packCount)));
+  const strips=Math.max(0,Math.floor(num(d.stripsInBox)));
+  const perS=Math.max(0,Math.floor(num(d.perStrip)));
+  const opts=[];
+  const pushOpt=(val,lbl,target)=>{const v=Math.round(val*100)/100;if(v>0&&!opts.some(x=>Math.abs(x.v-v)<0.005&&x.lbl===lbl))opts.push({v,lbl,target:target||'sell'});};
+  if(strips>1&&perS>0){
+    pushOpt(mrp/strips,`${fx(mrp/strips)} / strip`,'sell');
+    pushOpt(mrp/(strips*perS),`${fx(mrp/(strips*perS))} / tab`,curUnit==='strip'?'loose':'sell');
+    pushOpt(mrp,`${fx(mrp)} / box`,'sell');
+  }else if(packC>1){
+    pushOpt(mrp/packC,`${fx(mrp/packC)} / unit`,'sell');
+    pushOpt(mrp,`${fx(mrp)} / box`,'sell');
+  }else{
+    pushOpt(mrp,`${fx(mrp)} MRP`,'sell');
+  }
+  const meta=strips>1&&perS>0?`Box: ${strips}×${perS} · MRP ${fx(mrp)}`:packC>1?`Pack of ${packC} · MRP ${fx(mrp)}`:`Printed MRP: ${fx(mrp)}`;
+  return `<small>${esc(meta)}</small>`+opts.map(o=>`<button type="button" class="mrp-pill" data-val="${o.v}" data-target="${o.target}">Use ${esc(S().currency+o.lbl)}</button>`).join('');
+}
+function openProductForm(pid,scanPreset){
   const base=pid?getP(pid):null;const names=DB.products.map(p=>`<option value="${esc(p.name)}">`).join('');
   const racks=[...new Set(['Counter','Fridge',...DB.products.map(p=>p.rack).filter(Boolean)])].map(r=>`<option value="${esc(r)}">`).join('');
   const unit=base?base.unit:'strip';
+  const icoCam='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+  const icoImg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>';
   const m=openModal(`<h2>${base?'Add batch to '+esc(base.name):'Add product'}</h2>
   <form id="pf" class="stack" autocomplete="off">
+    <div class="scan-card" id="scanCard">
+      <div class="scan-top">
+        <div class="scan-head">
+          <div class="scan-ico" id="scanThumb">${icoCam}</div>
+          <div class="scan-txt"><b>Scan medicine box</b><small id="scanSub">Auto-fill batch, expiry, name &amp; MRP from a photo</small></div>
+        </div>
+        <div class="scan-btns">
+          <button type="button" class="scan-btn primary" id="scanCamBtn">${icoCam}<span>Take photo</span></button>
+          <button type="button" class="scan-btn" id="scanPickBtn">${icoImg}<span>Choose image</span></button>
+        </div>
+      </div>
+      <div class="scan-bar" id="scanBar" hidden></div>
+      <div class="scan-chips" id="scanChips" hidden></div>
+      <div class="scan-note" id="scanNote" hidden></div>
+      <input type="file" id="scanCamFile" accept="image/*" capture="environment" hidden>
+      <input type="file" id="scanPickFile" accept="image/*" hidden>
+    </div>
+    <div id="scanMatchSlot" hidden></div>
     <label>Medicine name *<input name="name" list="dl-names" required value="${base?esc(base.name):''}" ${base?'readonly':''} placeholder="e.g. Napa 500mg Tablet"></label><datalist id="dl-names">${names}</datalist>
     ${base?'':`<div class="two"><label>Generic name<input name="generic" placeholder="e.g. Paracetamol"></label><label>Company<input name="company" placeholder="Manufacturer"></label></div>
     <label>Rack location<input name="rack" list="dl-racks" placeholder="A-12 / Counter / Fridge"></label><datalist id="dl-racks">${racks}</datalist>`}
@@ -867,19 +1022,110 @@ function openProductForm(pid){
     <div class="two keep"><label>Quantity (<span class="ul">${UNITS[unit].u}s</span>) *<input name="qty" type="number" min="1" step="1" required inputmode="numeric"></label>
     <label>Low-stock alert at<input name="min" type="number" min="0" inputmode="numeric" placeholder="${S().lowStock}" value="${base&&base.minStock?base.minStock:''}"></label></div>
     <div class="two keep"><label>Buying price per <span class="ul1">${UNITS[unit].u}</span> *<input name="buy" required inputmode="decimal" placeholder="0.00"></label><label>Selling price per <span class="ul1">${UNITS[unit].u}</span> *<input name="sell" required inputmode="decimal" placeholder="0.00"></label></div>
+    <div class="mrp-box" id="mrpBox" hidden></div>
     <div class="hint" id="marginHint"></div>
     <label id="looseRow" ${unit==='strip'?'':'hidden'}>Price per loose tablet (optional)<input name="loose" inputmode="decimal" placeholder="Auto: strip price ÷ tablets" value="${base&&base.loosePrice?base.loosePrice:''}"></label>
     <div class="mfoot"><button class="btn" type="button" data-act="close-modal">Cancel</button><button class="btn primary" type="submit">Save</button></div>
   </form>`,{});
   const f=$('#pf',m);
-  const upd=()=>{const uu=(f.querySelector('[name=unit]:checked')||f.querySelector('[name=unit]')).value||unit;
+  const curUnit=()=>{const el=f.querySelector('[name=unit]:checked')||f.querySelector('[name=unit]');return (el&&el.value)||unit;};
+  const upd=()=>{const uu=curUnit();
     $$('.ul',f).forEach(e=>e.textContent=UNITS[uu].u+'s');$$('.ul1',f).forEach(e=>e.textContent=UNITS[uu].u);
     const pr=$('#packRow',f);if(pr)pr.hidden=uu!=='strip';$('#looseRow',f).hidden=uu!=='strip';
     const e=parseExpiry(f.exp.value);$('#expHint',f).textContent=f.exp.value?(e?'Expires '+fmtDate(new Date(e+'T00:00:00'))+(daysLeft(e)<0?' (already expired)':''):'Use MM/YYYY, for example 08/2028'):'';
     $('#expHint',f).className='hint '+(f.exp.value&&!e?'bad':'');
     const b=num(f.buy.value),s=num(f.sell.value);const mh=$('#marginHint',f);
     if(b>0&&s>0){const p=s-b;mh.className='hint '+(p<0?'bad':'ok');mh.textContent=p<0?`Selling price is lower than buying price (loss ${fx(-p)} per ${UNITS[uu].u}).`:`Profit ${fx(p)} per ${UNITS[uu].u} (${(p/s*100).toFixed(1)}% margin · max disc ${(p/s*100).toFixed(1)}%)`;}else mh.textContent='';};
-  f.addEventListener('input',upd);f.addEventListener('change',upd);upd();
+  f.addEventListener('input',e=>{if(e.target&&e.target.classList)e.target.classList.remove('scan-hit');upd();});
+  f.addEventListener('change',upd);upd();
+
+  /* AI Box Scanner wiring */
+  const sCamBtn=$('#scanCamBtn',m), sPickBtn=$('#scanPickBtn',m), sCamIn=$('#scanCamFile',m), sPickIn=$('#scanPickFile',m);
+  const sBar=$('#scanBar',m), sSub=$('#scanSub',m), sChips=$('#scanChips',m), sNote=$('#scanNote',m), sThumb=$('#scanThumb',m);
+  const sMatch=$('#scanMatchSlot',m), sMrp=$('#mrpBox',m);
+  const setScanHit=el=>{if(el)el.classList.add('scan-hit');};
+  const renderMrp=d=>{
+    const html=scanMrpButtons(d,curUnit());
+    sMrp.innerHTML=html;sMrp.hidden=!html;
+    $$('.mrp-pill',sMrp).forEach(btn=>btn.onclick=()=>{
+      const t=btn.dataset.target==='loose'&&f.loose?f.loose:f.sell;
+      if(t){t.value=String(btn.dataset.val);setScanHit(t);}
+      $$('.mrp-pill',sMrp).forEach(x=>x.classList.remove('on'));btn.classList.add('on');
+      upd();
+    });
+  };
+  const applyScanData=(d,thumbUrl)=>{
+    if(thumbUrl)sThumb.innerHTML=`<img src="${esc(thumbUrl)}" alt="Scanned box">`;
+    const filled=[], warnList=Array.isArray(d.warnings)?d.warnings.filter(Boolean):[];
+    if(!base){
+      if(d.name&&f.name){f.name.value=String(d.name).trim();setScanHit(f.name);filled.push('Name');}
+      if(d.generic&&f.generic){f.generic.value=String(d.generic).trim();setScanHit(f.generic);filled.push('Generic');}
+      if(d.company&&f.company){f.company.value=String(d.company).trim();setScanHit(f.company);filled.push('Company');}
+      if(d.unitHint&&UNITS[d.unitHint]){
+        const ur=f.querySelector(`[name=unit][value="${d.unitHint}"]`);
+        if(ur){ur.checked=true;}
+      }
+      if(num(d.perStrip)>0&&f.pack){f.pack.value=String(Math.floor(num(d.perStrip)));setScanHit(f.pack);filled.push('Pack');}
+    }
+    if(d.batch&&f.batch){f.batch.value=String(d.batch).trim();setScanHit(f.batch);filled.push('Batch');}
+    if(d.exp&&f.exp){f.exp.value=String(d.exp).trim();setScanHit(f.exp);filled.push('Expiry');}
+    if(num(d.qtyHint)>0&&f.qty){f.qty.value=String(Math.floor(num(d.qtyHint)));setScanHit(f.qty);filled.push('Qty');}
+    if(num(d.buyHint)>0&&f.buy){f.buy.value=String(num(d.buyHint));setScanHit(f.buy);filled.push('Buy');}
+    if(num(d.mrp)>0){filled.push('MRP');renderMrp(d);}
+    upd();
+    sSub.textContent='Review highlighted fields, add quantity & buying price, then Save';
+    const chips=filled.map(k=>`<span class="scan-chip">✓ ${esc(k)}</span>`);
+    if(!d.batch)chips.push('<span class="scan-chip warn">Check batch</span>');
+    if(!d.exp)chips.push('<span class="scan-chip warn">Check expiry</span>');
+    sChips.innerHTML=chips.join('');sChips.hidden=!chips.length;
+    if(warnList.length){sNote.className='scan-note warn';sNote.textContent=warnList.join(' · ');sNote.hidden=false;}
+    else{sNote.hidden=true;}
+    if(!base&&d.name){
+      const matches=findScanMatches(d);
+      if(matches.length){
+        sMatch.innerHTML=`<div class="scan-match"><div class="scan-match-h">Found similar product in your stock — add this as a new batch?</div>${matches.map(mp=>`<div class="scan-match-row"><div class="scan-match-info"><b>${esc(mp.name)}</b><small>${esc(UNITS[mp.unit].label)}${mp.rack?' · Rack: '+esc(mp.rack):''} · In stock: ${esc(fmtQty(mp,pStock(mp)))}</small></div><button type="button" class="scan-btn primary" data-pick-pid="${esc(mp.id)}">Add as batch</button></div>`).join('')}<div style="display:flex;justify-content:flex-end"><button type="button" class="btn sm" id="scanKeepNew">Keep as new product</button></div></div>`;
+        sMatch.hidden=false;
+        $$('[data-pick-pid]',sMatch).forEach(b=>b.onclick=()=>{
+          const mpid=b.dataset.pickPid;
+          openProductForm(mpid,{data:d,thumbUrl});
+        });
+        const kn=$('#scanKeepNew',sMatch);if(kn)kn.onclick=()=>{sMatch.hidden=true;};
+      }else sMatch.hidden=true;
+    }
+    setTimeout(()=>{if(f.qty&&!f.qty.value)f.qty.focus();else if(f.buy&&!f.buy.value)f.buy.focus();},60);
+  };
+  const showScanErr=(msg,showSettingsBtn)=>{
+    sNote.className='scan-note err';
+    sNote.innerHTML=esc(msg)+(showSettingsBtn?' <button type="button" class="btn sm" style="margin-left:6px" id="scanGoSet">Open Settings</button>':'');
+    sNote.hidden=false;
+    const gs=$('#scanGoSet',sNote);if(gs)gs.onclick=()=>{closeModal();go('settings');};
+  };
+  const runScan=async file=>{
+    if(!file)return;
+    const url=String(S().scanRelayUrl||'').trim();
+    if(!scanUrlOk(url)){showScanErr('Set up your Scanner Relay URL in Settings & backup first.',true);return;}
+    sCamBtn.disabled=true;sPickBtn.disabled=true;sBar.hidden=false;sChips.hidden=true;sNote.hidden=true;sMatch.hidden=true;
+    sSub.textContent='Compressing photo…';
+    try{
+      const img=await compressScanImage(file);
+      sThumb.innerHTML=`<img src="${esc(img.dataUrl)}" alt="Box preview">`;
+      sSub.textContent='Reading box details…';
+      const res=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({image:img.base64,mime:img.mime})});
+      const json=await res.json();
+      if(!json||!json.ok||!json.data){throw new Error((json&&json.error)||'Could not read details from that photo. Try a brighter, closer shot.');}
+      applyScanData(json.data,img.dataUrl);
+    }catch(err){
+      sSub.textContent='Auto-fill batch, expiry, name & MRP from a photo';
+      showScanErr(err&&err.message||'Scan failed. Check your internet connection and relay URL.',false);
+    }finally{
+      sCamBtn.disabled=false;sPickBtn.disabled=false;sBar.hidden=true;
+    }
+  };
+  sCamBtn.onclick=()=>{const u=String(S().scanRelayUrl||'').trim();if(!scanUrlOk(u)){showScanErr('Set up your Scanner Relay URL in Settings & backup first.',true);return;}sCamIn.value='';sCamIn.click();};
+  sPickBtn.onclick=()=>{const u=String(S().scanRelayUrl||'').trim();if(!scanUrlOk(u)){showScanErr('Set up your Scanner Relay URL in Settings & backup first.',true);return;}sPickIn.value='';sPickIn.click();};
+  sCamIn.onchange=e=>runScan(e.target.files&&e.target.files[0]);
+  sPickIn.onchange=e=>runScan(e.target.files&&e.target.files[0]);
+  if(scanPreset&&scanPreset.data)applyScanData(scanPreset.data,scanPreset.thumbUrl||'');
   f.onsubmit=e=>{e.preventDefault();const d=formObj(f);const name=d.name.trim();if(!name)return;
     const exp=parseExpiry(d.exp);if(!exp){toast('Enter the expiry as MM/YYYY','err');return;}
     const qtyN=num(d.qty),buy=num(d.buy),sell=num(d.sell);
@@ -1316,7 +1562,7 @@ PAGES.settings=()=>{const s=S();const sp=paperSpec();
   :`<p class="muted" style="margin:0">Automatic folder backup is not available in this browser. It needs Chrome or Edge on a computer, because phones and some browsers do not let a web page save files into a folder. On this device, use Download backup regularly and keep the file somewhere safe.</p>`}
   <hr class="sp" style="margin:6px 0"><div class="sec-h">Export to spreadsheet</div><div class="chips"><button class="btn" data-act="csv-inv">Inventory CSV</button><button class="btn" data-act="csv-sales">Sales CSV</button></div>
   <hr class="sp" style="margin:6px 0"><div class="sec-row"><div class="sec-h">Import inventory, bills, revenue &amp; profit</div><span class="info-wrap"><button type="button" class="info-btn" aria-label="Import information" data-act="toggle-imp-info">i</button><div class="info-pop" role="tooltip"><b>Supported files: CSV &amp; JSON</b><br>Import <b>Inventory CSV</b>, <b>Bills CSV</b>, or <b>Revenue &amp; Profit CSV</b> exported from Excel, Google Sheets, or other pharmacy software, or import a <b>JSON backup</b> file. Items are added alongside your existing data without deleting anything.</div></span></div><div class="chips"><button class="btn" data-act="imp-inv">Import Inventory (CSV)</button><button class="btn" data-act="imp-bills">Import Bills (CSV)</button><button class="btn" data-act="imp-rep">Import Revenue &amp; Profit (CSV)</button><button class="btn" data-act="imp-pe-json">Import Backup (.json)</button></div><input id="impFile" type="file" hidden><div class="hint">Adds medicines and bills from CSV or JSON files without deleting your current data.</div></div>
-  ${secCardHTML()}${gdCardHTML()}${updCardHTML()}<div class="card stack"><h3>Danger zone</h3><div class="chips"><button class="btn danger" data-act="erase-all">Erase all data</button>${!DB.products.length&&!DB.bills.length?'<button class="btn" data-act="load-sample">Load sample data</button>':''}</div></div></div>
+  ${scanCardHTML()}${secCardHTML()}${gdCardHTML()}${updCardHTML()}<div class="card stack"><h3>Danger zone</h3><div class="chips"><button class="btn danger" data-act="erase-all">Erase all data</button>${!DB.products.length&&!DB.bills.length?'<button class="btn" data-act="load-sample">Load sample data</button>':''}</div></div></div>
   <div style="position:sticky;top:16px;min-width:0"><div class="card"><h3 style="margin-bottom:10px">Bill preview</h3><div class="prev-wrap" style="max-height:78vh"><iframe id="setPrev" title="Bill preview" style="width:${sp.w}mm;height:300px"></iframe></div></div></div></div>`;};
 POST.settings=()=>{renderPreview();const rf=$('#rfile');if(rf)rf.onchange=restoreFile;};
 INP['set']=el=>{const k=el.dataset.k;let v=el.type==='checkbox'?el.checked:el.dataset.t==='n'?num(el.value):el.value;S()[k]=v;save();
