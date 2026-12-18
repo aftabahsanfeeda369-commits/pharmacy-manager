@@ -122,6 +122,24 @@ button.pillbtn{cursor:pointer;font:inherit;font-size:.76rem;font-weight:700;min-
 .tile span{font-size:.88rem;font-weight:600;color:var(--ink2);line-height:1.25}
 .banner{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 16px;border-radius:12px;background:var(--warn-soft);color:var(--warn);font-weight:600;margin-bottom:14px}
 .banner.bad{background:var(--bad-soft);color:var(--bad)}
+.ab-card{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:13px 16px;border-radius:14px;margin-bottom:14px;background:linear-gradient(135deg,var(--surface) 0%,var(--surface2) 100%);border:1px solid var(--line);box-shadow:var(--shadow);position:relative;overflow:hidden}
+.ab-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--brand);border-radius:14px 0 0 14px}
+.ab-card.warn::before{background:var(--warn)}
+.ab-left{display:flex;align-items:center;gap:12px;min-width:0;flex:1}
+.ab-ico{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:none;background:var(--brand-soft);color:var(--brand)}
+.ab-card.warn .ab-ico{background:var(--warn-soft);color:var(--warn)}
+.ab-ico svg{width:20px;height:20px}
+.ab-body{min-width:0;display:flex;flex-direction:column;gap:2px}
+.ab-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.94rem;font-weight:650;color:var(--ink);line-height:1.25}
+.ab-chip{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:.72rem;font-weight:650;background:var(--ok-soft);color:var(--ok);letter-spacing:.01em}
+.ab-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.ab-sub{font-size:.82rem;color:var(--ink2);line-height:1.35}
+.ab-actions{display:flex;align-items:center;gap:8px;flex:none}
+.ab-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;border:0;background:var(--brand);color:var(--on-brand);font-size:.85rem;font-weight:650;cursor:pointer;transition:transform .12s ease,opacity .15s ease,box-shadow .15s ease;box-shadow:0 2px 8px rgba(11,110,114,.22)}
+.ab-btn:hover{opacity:.93;transform:translateY(-1px)}
+.ab-btn:active{transform:translateY(0)}
+.ab-x{width:30px;height:30px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--ink2);display:grid;place-items:center;cursor:pointer;font-size:1.1rem;line-height:1;transition:background .15s ease,color .15s ease}
+.ab-x:hover{background:var(--surface2);color:var(--ink);border-color:var(--line)}
 .ch-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
 .legend{display:flex;gap:16px;font-size:.85rem;color:var(--ink2);margin-top:6px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
@@ -307,6 +325,7 @@ body{overscroll-behavior-y:contain}
   .ph h1{min-width:0;overflow-wrap:anywhere}
   .legend{flex-wrap:wrap;gap:6px 16px}
   .banner .btn{width:100%}
+  .ab-actions{width:100%}.ab-btn{flex:1;justify-content:center}
   .settings-grid>div:last-child{position:static!important}
   .thumbs img{width:72px;height:72px}
 }
@@ -361,8 +380,8 @@ window.addEventListener('error',function(e){if(window.__pmReady)return;var v=doc
 <script>
 (function(){'use strict';
 /* HOW TO RELEASE AN UPDATE: change APP_VERSION below (e.g. '2026-12-16-3' -> '2026-12-16-4' or '1.0.1'), optionally set WHATS_NEW, and upload index.html. You do NOT need to change service-worker.js. */
-const APP_VERSION = '1.0.6';
-const WHATS_NEW = '• Google Sign-In Gate: New or signed-out devices sign in with an approved Google account once to access the app. Returning users stay signed in automatically (works offline too).';
+const APP_VERSION = '1.0.7';
+const WHATS_NEW = '• Redesigned Local Backup Banner: Replaced the red warning bar with a calm, premium card featuring a Drive-synced status badge, Resume folder backup button, and session dismiss option.';
 /* ============ helpers ============ */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -457,7 +476,7 @@ window.addEventListener('pagehide',()=>{if(saveT)saveNow(!pendLoud);});
 
 /* ---- automatic backup to a folder (File System Access API: Chrome / Edge on PC) ---- */
 const FS_OK=typeof window.showDirectoryPicker==='function';
-const AB={h:null,state:FS_OK?'off':'unsupported',timer:null,busy:false,again:false,lastOk:0,lastName:'',err:'',lastToast:''};
+const AB={h:null,state:FS_OK?'off':'unsupported',timer:null,busy:false,again:false,lastOk:0,lastName:'',err:'',lastToast:'',dismissed:false};
 const AUTO_RE=/^pharmacy-auto-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.json$/;
 const SAFE_RE=/^pharmacy-before-restore-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.json$/;
 const stamp=t=>{const d=new Date(t||Date.now());return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'_'+pad(d.getHours())+'-'+pad(d.getMinutes())+'-'+pad(d.getSeconds());};
@@ -470,16 +489,20 @@ async function abInit(){if(!FS_OK)return;
   try{AB.h=(await idbGet('backupDir'))||null;}catch(e){AB.h=null;}
   if(!AB.h){AB.state='off';return;}
   AB.state=(await abPerm(false))?'ok':'needs';}
-function abBanner(){if(!FS_OK||!AB.h||!S().autoBackupOn)return '';
-  if(AB.state==='needs')return `<div class="banner bad"><span>Automatic backup is paused. The browser needs your permission again to use the backup folder.</span><button class="btn sm primary" data-act="ab-reconnect">Reconnect folder</button></div>`;
-  if(AB.state==='lost')return `<div class="banner bad"><span>The backup folder could not be found. It may have been moved or deleted.</span><button class="btn sm primary" data-act="ab-pick">Choose folder</button></div>`;
+function abBanner(){if(!FS_OK||!AB.h||!S().autoBackupOn||AB.dismissed)return '';
+  const folder=esc(AB.h.name||'backup folder');
+  const driveOk=typeof GS!=='undefined'&&GS.signed&&GS.state==='synced';
+  const icoFolder=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v4m0 0-2-2m2 2 2-2"/></svg>`;
+  const icoWarn=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v3m0 3h.01"/></svg>`;
+  if(AB.state==='needs')return `<div class="ab-card" role="status"><div class="ab-left"><div class="ab-ico">${icoFolder}</div><div class="ab-body"><div class="ab-title">Local backup paused${driveOk?'<span class="ab-chip">Drive synced</span>':''}</div><div class="ab-sub">${driveOk?`Your data is safe in Google Drive. Resume to also save copies in <b>${folder}</b>.`:`Click once to resume automatic copies in <b>${folder}</b> on this PC.`}</div></div></div><div class="ab-actions"><button class="ab-btn" data-act="ab-reconnect">Resume folder backup</button><button class="ab-x" data-act="ab-dismiss" title="Hide for this session" aria-label="Hide for this session">&times;</button></div></div>`;
+  if(AB.state==='lost')return `<div class="ab-card warn" role="status"><div class="ab-left"><div class="ab-ico">${icoWarn}</div><div class="ab-body"><div class="ab-title">Backup folder moved or missing${driveOk?'<span class="ab-chip">Drive synced</span>':''}</div><div class="ab-sub"><b>${folder}</b> could not be found. Choose a folder to resume local backups.</div></div></div><div class="ab-actions"><button class="ab-btn" data-act="ab-pick">Choose folder</button><button class="ab-x" data-act="ab-dismiss" title="Hide for this session" aria-label="Hide for this session">&times;</button></div></div>`;
   return '';}
 function abStatusHTML(){const btn=(a,l,c)=>`<button class="btn ${c||''}" data-act="${a}">${l}</button>`;
   if(!AB.h)return `<p class="muted" style="margin:0">No folder chosen yet. Choose a folder once (for example Documents or a USB drive). The app remembers it and saves a backup there automatically.</p><div class="chips">${btn('ab-pick','Choose backup folder','primary')}</div>`;
   const st=AB.state==='ok'?'<span class="pill ok">Active</span>':AB.state==='needs'?'<span class="pill bad">Needs permission</span>':'<span class="pill bad">Folder missing</span>';
   return `<div>${st} Folder: <b>${esc(AB.h.name)}</b></div>
   <div class="hint">${AB.lastOk?'Last automatic backup: '+fmtDT(AB.lastOk)+' ('+esc(AB.lastName)+')':'No automatic backup yet since you opened the app.'}</div>${AB.err?`<div class="hint bad">${esc(AB.err)}</div>`:''}
-  <div class="chips">${AB.state==='needs'?btn('ab-reconnect','Reconnect folder','primary'):''}${AB.state==='lost'?btn('ab-pick','Choose folder','primary'):''}${AB.state==='ok'?btn('ab-now','Back up now'):''}${AB.state!=='lost'?btn('ab-list','Restore from folder backup'):''}${AB.state!=='lost'?btn('ab-pick','Change folder'):''}</div>`;}
+  <div class="chips">${AB.state==='needs'?btn('ab-reconnect','Resume folder backup','primary'):''}${AB.state==='lost'?btn('ab-pick','Choose folder','primary'):''}${AB.state==='ok'?btn('ab-now','Back up now'):''}${AB.state!=='lost'?btn('ab-list','Restore from folder backup'):''}${AB.state!=='lost'?btn('ab-pick','Change folder'):''}</div>`;}
 function abUI(){const s=$('#abSlot');if(s)s.innerHTML=abBanner();const t=$('#abStatus');if(t)t.innerHTML=abStatusHTML();}
 function abFail(e){const n=e&&e.name||'';let msg='';
   if(n==='NotAllowedError'||n==='SecurityError'){AB.state='needs';AB.err='';}
@@ -518,8 +541,9 @@ async function abPick(){if(!FS_OK)return;let h;
   AB.h=h;AB.state='ok';AB.err='';AB.lastToast='';
   try{await idbSet('backupDir',h);}catch(e){toast('Folder chosen, but this browser could not remember it. You may have to choose it again next time.','err');}
   S().autoBackupOn=true;save(true);abUI();toast('Backup folder set: '+h.name,'ok');abRun();}
-ACT['ab-pick']=()=>abPick();
-ACT['ab-reconnect']=async()=>{if(!AB.h){abPick();return;}
+ACT['ab-dismiss']=()=>{AB.dismissed=true;abUI();};
+ACT['ab-pick']=()=>{AB.dismissed=false;abPick();};
+ACT['ab-reconnect']=async()=>{AB.dismissed=false;if(!AB.h){abPick();return;}
   if(!(await abPerm(true))){AB.state='needs';abUI();toast('Permission was not granted. Tap Reconnect folder and choose Allow.','err');return;}
   AB.state='ok';AB.err='';abUI();toast('Folder reconnected','ok');abRun();};
 ACT['ab-now']=async()=>{if(!(await abPerm(true))){AB.state='needs';abUI();toast('Permission needed. Tap Reconnect folder.','err');return;}
@@ -1645,7 +1669,7 @@ const netErr=m=>Object.assign(new Error(m||'No internet connection'),{net:true,p
 const authErr=m=>Object.assign(new Error(m||'Google sign-in has expired'),{auth:true,plain:true});
 
 /* ---- status indicator ---- */
-function setSync(st,msg){GS.state=st;GS.err=msg||'';syncUI();}
+function setSync(st,msg){GS.state=st;GS.err=msg||'';syncUI();try{abUI();}catch(e){}}
 function syncInfo(){const at=GS.meta.at,last=at?'Last synced '+(dkey(at)===dkey(Date.now())?fmtTime(at):fmtDT(at)):'Not synced yet',d=dirty();
   switch(GS.state){
     case 'synced':return{cls:'ok',label:'Synced',detail:last};
