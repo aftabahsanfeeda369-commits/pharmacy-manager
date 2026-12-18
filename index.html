@@ -419,8 +419,8 @@ window.addEventListener('error',function(e){if(window.__pmReady)return;var v=doc
 <script>
 (function(){'use strict';
 /* HOW TO RELEASE AN UPDATE: change APP_VERSION below (e.g. '2026-12-16-3' -> '2026-12-16-4' or '1.0.1'), optionally set WHATS_NEW, and upload index.html. You do NOT need to change service-worker.js. */
-const APP_VERSION = '1.0.8';
-const WHATS_NEW = '• AI Box Scanner: Snap a photo of any medicine box (Bengali or English print + stamped batch/expiry/MRP) inside Add product to auto-fill details, smart-match existing products, and use one-tap Pack MRP price buttons.';
+const APP_VERSION = '1.0.9';
+const WHATS_NEW = '• Zero-Setup AI Box Scanner: The box scanner now works right out of the box with no Settings setup required. Just open Inventory → Add product and scan.';
 /* ============ helpers ============ */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -892,6 +892,8 @@ ACT['batch-del']=el=>{const p=getP(el.dataset.pid),b=p&&p.batches.find(x=>x.id==
 
 
 /* ============ AI Box Scanner (Gemini Vision via Google Apps Script relay) ============ */
+const SCAN_RELAY_DEFAULT='https://script.google.com/macros/s/AKfycbx4uCdUDjKiKSSqRYFahPMxtwif2Xj806pI2vsXE2Ty5jjHjojXczk8W5a0MU9N7BLavQ/exec';
+const getScanUrl=()=>String(S().scanRelayUrl||'').trim()||SCAN_RELAY_DEFAULT;
 const SCAN={lastUrl:''};
 function scanNorm(v){
   return String(v||'').toLowerCase()
@@ -925,7 +927,7 @@ function findScanMatches(d){
 }
 function scanUrlOk(u){u=String(u||'').trim();return /^https:\/\/script\.google\.com\/.+\/exec(\?.*)?$/i.test(u);}
 function scanCardHTML(){
-  const u=String(S().scanRelayUrl||'').trim();
+  const u=getScanUrl();
   const ok=scanUrlOk(u);
   return `<div class="card stack"><div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">AI Box Scanner</h3><span class="pill ${ok?'ok':'muted'}">${ok?'Ready':'Not configured'}</span></div>
   <div class="hint" style="margin-top:-4px">Scan medicine boxes (Bengali or English print + stamped batch, expiry, and MRP) inside <b>Inventory → Add product</b>. Your Gemini API key stays private in your own Google Apps Script.</div>
@@ -934,7 +936,7 @@ function scanCardHTML(){
   <div class="hint">Images are compressed on your device before sending. Nothing is ever saved until you review and tap Save.</div></div>`;
 }
 ACT['scan-test']=async()=>{
-  const u=String(S().scanRelayUrl||'').trim();
+  const u=getScanUrl();
   if(!u){toast('Paste your Google Apps Script /exec URL first.','err');return;}
   if(!scanUrlOk(u)){toast('That does not look like a valid Google Apps Script /exec URL.','err');return;}
   try{
@@ -1102,7 +1104,7 @@ function openProductForm(pid,scanPreset){
   };
   const runScan=async file=>{
     if(!file)return;
-    const url=String(S().scanRelayUrl||'').trim();
+    const url=getScanUrl();
     if(!scanUrlOk(url)){showScanErr('Set up your Scanner Relay URL in Settings & backup first.',true);return;}
     sCamBtn.disabled=true;sPickBtn.disabled=true;sBar.hidden=false;sChips.hidden=true;sNote.hidden=true;sMatch.hidden=true;
     sSub.textContent='Compressing photo…';
@@ -1121,8 +1123,8 @@ function openProductForm(pid,scanPreset){
       sCamBtn.disabled=false;sPickBtn.disabled=false;sBar.hidden=true;
     }
   };
-  sCamBtn.onclick=()=>{const u=String(S().scanRelayUrl||'').trim();if(!scanUrlOk(u)){showScanErr('Set up your Scanner Relay URL in Settings & backup first.',true);return;}sCamIn.value='';sCamIn.click();};
-  sPickBtn.onclick=()=>{const u=String(S().scanRelayUrl||'').trim();if(!scanUrlOk(u)){showScanErr('Set up your Scanner Relay URL in Settings & backup first.',true);return;}sPickIn.value='';sPickIn.click();};
+  sCamBtn.onclick=()=>{const u=getScanUrl();if(!scanUrlOk(u)){showScanErr('Set up your Scanner Relay URL in Settings & backup first.',true);return;}sCamIn.value='';sCamIn.click();};
+  sPickBtn.onclick=()=>{const u=getScanUrl();if(!scanUrlOk(u)){showScanErr('Set up your Scanner Relay URL in Settings & backup first.',true);return;}sPickIn.value='';sPickIn.click();};
   sCamIn.onchange=e=>runScan(e.target.files&&e.target.files[0]);
   sPickIn.onchange=e=>runScan(e.target.files&&e.target.files[0]);
   if(scanPreset&&scanPreset.data)applyScanData(scanPreset.data,scanPreset.thumbUrl||'');
@@ -1562,7 +1564,7 @@ PAGES.settings=()=>{const s=S();const sp=paperSpec();
   :`<p class="muted" style="margin:0">Automatic folder backup is not available in this browser. It needs Chrome or Edge on a computer, because phones and some browsers do not let a web page save files into a folder. On this device, use Download backup regularly and keep the file somewhere safe.</p>`}
   <hr class="sp" style="margin:6px 0"><div class="sec-h">Export to spreadsheet</div><div class="chips"><button class="btn" data-act="csv-inv">Inventory CSV</button><button class="btn" data-act="csv-sales">Sales CSV</button></div>
   <hr class="sp" style="margin:6px 0"><div class="sec-row"><div class="sec-h">Import inventory, bills, revenue &amp; profit</div><span class="info-wrap"><button type="button" class="info-btn" aria-label="Import information" data-act="toggle-imp-info">i</button><div class="info-pop" role="tooltip"><b>Supported files: CSV &amp; JSON</b><br>Import <b>Inventory CSV</b>, <b>Bills CSV</b>, or <b>Revenue &amp; Profit CSV</b> exported from Excel, Google Sheets, or other pharmacy software, or import a <b>JSON backup</b> file. Items are added alongside your existing data without deleting anything.</div></span></div><div class="chips"><button class="btn" data-act="imp-inv">Import Inventory (CSV)</button><button class="btn" data-act="imp-bills">Import Bills (CSV)</button><button class="btn" data-act="imp-rep">Import Revenue &amp; Profit (CSV)</button><button class="btn" data-act="imp-pe-json">Import Backup (.json)</button></div><input id="impFile" type="file" hidden><div class="hint">Adds medicines and bills from CSV or JSON files without deleting your current data.</div></div>
-  ${scanCardHTML()}${secCardHTML()}${gdCardHTML()}${updCardHTML()}<div class="card stack"><h3>Danger zone</h3><div class="chips"><button class="btn danger" data-act="erase-all">Erase all data</button>${!DB.products.length&&!DB.bills.length?'<button class="btn" data-act="load-sample">Load sample data</button>':''}</div></div></div>
+  ${secCardHTML()}${gdCardHTML()}${updCardHTML()}<div class="card stack"><h3>Danger zone</h3><div class="chips"><button class="btn danger" data-act="erase-all">Erase all data</button>${!DB.products.length&&!DB.bills.length?'<button class="btn" data-act="load-sample">Load sample data</button>':''}</div></div></div>
   <div style="position:sticky;top:16px;min-width:0"><div class="card"><h3 style="margin-bottom:10px">Bill preview</h3><div class="prev-wrap" style="max-height:78vh"><iframe id="setPrev" title="Bill preview" style="width:${sp.w}mm;height:300px"></iframe></div></div></div></div>`;};
 POST.settings=()=>{renderPreview();const rf=$('#rfile');if(rf)rf.onchange=restoreFile;};
 INP['set']=el=>{const k=el.dataset.k;let v=el.type==='checkbox'?el.checked:el.dataset.t==='n'?num(el.value):el.value;S()[k]=v;save();
