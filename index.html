@@ -178,6 +178,12 @@ button.pillbtn{cursor:pointer;font:inherit;font-size:.76rem;font-weight:700;min-
 .mrp-pill{border:1px solid var(--brand);background:var(--surface);color:var(--brand);border-radius:999px;padding:4px 10px;font-size:.78rem;font-weight:650;cursor:pointer;transition:background .15s ease,color .15s ease}
 .mrp-pill:hover,.mrp-pill.on{background:var(--brand);color:var(--on-brand)}
 .scan-hit{border-color:var(--brand)!important;box-shadow:0 0 0 2px var(--brand-soft)!important;transition:box-shadow .2s ease,border-color .2s ease}
+.scan-queue{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:2px}
+.scan-qitem{position:relative;width:54px;height:54px;border-radius:9px;border:1px solid var(--line);overflow:visible;flex:none;background:var(--surface)}
+.scan-qitem img{width:100%;height:100%;object-fit:cover;border-radius:8px;display:block}
+.scan-qrm{position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:999px;border:0;background:var(--bad);color:#fff;font-size:.9rem;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.scan-qmeta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;justify-content:space-between;margin-top:2px}
+.scan-qmeta small{font-size:.76rem;color:var(--ink2)}
 @media (max-width:720px){.scan-btns{width:100%}.scan-btn{flex:1;justify-content:center}}
 .ch-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
 .legend{display:flex;gap:16px;font-size:.85rem;color:var(--ink2);margin-top:6px}
@@ -419,8 +425,8 @@ window.addEventListener('error',function(e){if(window.__pmReady)return;var v=doc
 <script>
 (function(){'use strict';
 /* HOW TO RELEASE AN UPDATE: change APP_VERSION below (e.g. '2026-12-16-3' -> '2026-12-16-4' or '1.0.1'), optionally set WHATS_NEW, and upload index.html. You do NOT need to change service-worker.js. */
-const APP_VERSION = '1.0.9';
-const WHATS_NEW = '• Zero-Setup AI Box Scanner: The box scanner now works right out of the box with no Settings setup required. Just open Inventory → Add product and scan.';
+const APP_VERSION = '1.1.0';
+const WHATS_NEW = '• Editable Unit & Pack Type: You can now change a product\'s unit (Strip, Loose tablet, Bottle, Other) and tablets-per-strip anytime inside Edit Product, with an option to keep exact numbers or convert stock.\n• Smarter Inventory Import: Better unit detection (loose tablets, bottles, strips, pieces) plus a default unit fallback during CSV import.\n• Multi-Photo AI Box Scanner: Attach up to 6 photos per product (front, back, stamped side) with a thumbnail queue and scan them together.';
 /* ============ helpers ============ */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1000,18 +1006,26 @@ function openProductForm(pid,scanPreset){
       <div class="scan-top">
         <div class="scan-head">
           <div class="scan-ico" id="scanThumb">${icoCam}</div>
-          <div class="scan-txt"><b>Scan medicine box</b><small id="scanSub">Auto-fill batch, expiry, name &amp; MRP from a photo</small></div>
+          <div class="scan-txt"><b>Scan medicine box</b><small id="scanSub">Add 1–6 photos (front, back, batch/MRP) and scan together</small></div>
         </div>
         <div class="scan-btns">
           <button type="button" class="scan-btn primary" id="scanCamBtn">${icoCam}<span>Take photo</span></button>
-          <button type="button" class="scan-btn" id="scanPickBtn">${icoImg}<span>Choose image</span></button>
+          <button type="button" class="scan-btn" id="scanPickBtn">${icoImg}<span>Choose images</span></button>
+        </div>
+      </div>
+      <div class="scan-queue" id="scanQueue" hidden></div>
+      <div class="scan-qmeta" id="scanQueueMeta" hidden>
+        <small id="scanQueueCount">0 / 6 photos attached</small>
+        <div class="chips" style="gap:6px">
+          <button type="button" class="btn sm" id="scanClearBtn">Clear</button>
+          <button type="button" class="scan-btn primary" id="scanRunBtn">Scan photos</button>
         </div>
       </div>
       <div class="scan-bar" id="scanBar" hidden></div>
       <div class="scan-chips" id="scanChips" hidden></div>
       <div class="scan-note" id="scanNote" hidden></div>
       <input type="file" id="scanCamFile" accept="image/*" capture="environment" hidden>
-      <input type="file" id="scanPickFile" accept="image/*" hidden>
+      <input type="file" id="scanPickFile" accept="image/*" multiple hidden>
     </div>
     <div id="scanMatchSlot" hidden></div>
     <label>Medicine name *<input name="name" list="dl-names" required value="${base?esc(base.name):''}" ${base?'readonly':''} placeholder="e.g. Napa 500mg Tablet"></label><datalist id="dl-names">${names}</datalist>
@@ -1043,8 +1057,11 @@ function openProductForm(pid,scanPreset){
 
   /* AI Box Scanner wiring */
   const sCamBtn=$('#scanCamBtn',m), sPickBtn=$('#scanPickBtn',m), sCamIn=$('#scanCamFile',m), sPickIn=$('#scanPickFile',m);
+  const sQueue=$('#scanQueue',m), sQueueMeta=$('#scanQueueMeta',m), sQueueCount=$('#scanQueueCount',m), sClearBtn=$('#scanClearBtn',m), sRunBtn=$('#scanRunBtn',m);
   const sBar=$('#scanBar',m), sSub=$('#scanSub',m), sChips=$('#scanChips',m), sNote=$('#scanNote',m), sThumb=$('#scanThumb',m);
   const sMatch=$('#scanMatchSlot',m), sMrp=$('#mrpBox',m);
+  const MAX_SCAN_PHOTOS=6;
+  let scanPhotos=[];
   const setScanHit=el=>{if(el)el.classList.add('scan-hit');};
   const renderMrp=d=>{
     const html=scanMrpButtons(d,curUnit());
@@ -1102,31 +1119,78 @@ function openProductForm(pid,scanPreset){
     sNote.hidden=false;
     const gs=$('#scanGoSet',sNote);if(gs)gs.onclick=()=>{closeModal();go('settings');};
   };
-  const runScan=async file=>{
-    if(!file)return;
+  const renderScanQueue=()=>{
+    if(!scanPhotos.length){
+      sQueue.hidden=true;sQueue.innerHTML='';
+      sQueueMeta.hidden=true;
+      sThumb.innerHTML=icoCam;
+      return;
+    }
+    sThumb.innerHTML=`<img src="${esc(scanPhotos[0].dataUrl)}" alt="Box preview">`;
+    sQueue.innerHTML=scanPhotos.map((p,i)=>`<div class="scan-qitem"><img src="${esc(p.dataUrl)}" alt="Photo ${i+1}"><button type="button" class="scan-qrm" data-rm-scan="${i}" aria-label="Remove photo ${i+1}">&times;</button></div>`).join('');
+    sQueue.hidden=false;
+    sQueueMeta.hidden=false;
+    sQueueCount.textContent=`${scanPhotos.length} / ${MAX_SCAN_PHOTOS} photo${scanPhotos.length===1?'':'s'} attached`;
+    sRunBtn.textContent=scanPhotos.length>1?`Scan ${scanPhotos.length} photos`:'Scan photo';
+    $$('[data-rm-scan]',sQueue).forEach(btn=>btn.onclick=()=>{
+      const idx=+btn.dataset.rmScan;
+      scanPhotos.splice(idx,1);
+      renderScanQueue();
+    });
+  };
+  const addScanFiles=async files=>{
+    const arr=Array.from(files||[]).filter(Boolean);
+    if(!arr.length)return;
     const url=getScanUrl();
     if(!scanUrlOk(url)){showScanErr('Set up your Scanner Relay URL in Settings & backup first.',true);return;}
-    sCamBtn.disabled=true;sPickBtn.disabled=true;sBar.hidden=false;sChips.hidden=true;sNote.hidden=true;sMatch.hidden=true;
+    const room=MAX_SCAN_PHOTOS-scanPhotos.length;
+    if(room<=0){toast(`You can attach up to ${MAX_SCAN_PHOTOS} photos per scan.`,'err');return;}
+    const toAdd=arr.slice(0,room);
+    if(arr.length>room)toast(`Only first ${room} photo${room===1?'':'s'} added (max ${MAX_SCAN_PHOTOS}).`);
+    sCamBtn.disabled=true;sPickBtn.disabled=true;sRunBtn.disabled=true;sClearBtn.disabled=true;
+    sNote.hidden=true;
     sSub.textContent='Compressing photo…';
     try{
-      const img=await compressScanImage(file);
-      sThumb.innerHTML=`<img src="${esc(img.dataUrl)}" alt="Box preview">`;
-      sSub.textContent='Reading box details…';
-      const res=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({image:img.base64,mime:img.mime})});
-      const json=await res.json();
-      if(!json||!json.ok||!json.data){throw new Error((json&&json.error)||'Could not read details from that photo. Try a brighter, closer shot.');}
-      applyScanData(json.data,img.dataUrl);
+      for(const file of toAdd){
+        const img=await compressScanImage(file);
+        scanPhotos.push(img);
+      }
+      renderScanQueue();
+      sSub.textContent=scanPhotos.length<MAX_SCAN_PHOTOS?'Tap Take photo / Choose images to add another side, or tap Scan':'Max photos attached. Tap Scan photos to read details';
     }catch(err){
-      sSub.textContent='Auto-fill batch, expiry, name & MRP from a photo';
-      showScanErr(err&&err.message||'Scan failed. Check your internet connection and relay URL.',false);
+      showScanErr(err&&err.message||'Could not read that photo. Try a JPG or PNG image.',false);
     }finally{
-      sCamBtn.disabled=false;sPickBtn.disabled=false;sBar.hidden=true;
+      sCamBtn.disabled=false;sPickBtn.disabled=false;sRunBtn.disabled=false;sClearBtn.disabled=false;
     }
   };
+  const runScanQueue=async()=>{
+    if(!scanPhotos.length)return;
+    const url=getScanUrl();
+    if(!scanUrlOk(url)){showScanErr('Set up your Scanner Relay URL in Settings & backup first.',true);return;}
+    sCamBtn.disabled=true;sPickBtn.disabled=true;sRunBtn.disabled=true;sClearBtn.disabled=true;
+    sBar.hidden=false;sChips.hidden=true;sNote.hidden=true;sMatch.hidden=true;
+    sSub.textContent=scanPhotos.length>1?`Reading ${scanPhotos.length} photos together…`:'Reading box details…';
+    try{
+      const payload=scanPhotos.length===1
+        ?{image:scanPhotos[0].base64,mime:scanPhotos[0].mime}
+        :{images:scanPhotos.map(p=>({image:p.base64,mime:p.mime})),image:scanPhotos[0].base64,mime:scanPhotos[0].mime};
+      const res=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
+      const json=await res.json();
+      if(!json||!json.ok||!json.data){throw new Error((json&&json.error)||'Could not read details from those photos. Try a brighter, closer shot.');}
+      applyScanData(json.data,scanPhotos[0].dataUrl);
+    }catch(err){
+      sSub.textContent='Add 1–6 photos (front, back, batch/MRP) and scan together';
+      showScanErr(err&&err.message||'Scan failed. Check your internet connection and relay URL.',false);
+    }finally{
+      sCamBtn.disabled=false;sPickBtn.disabled=false;sRunBtn.disabled=false;sClearBtn.disabled=false;sBar.hidden=true;
+    }
+  };
+  sClearBtn.onclick=()=>{scanPhotos=[];renderScanQueue();sChips.hidden=true;sNote.hidden=true;sMatch.hidden=true;sSub.textContent='Add 1–6 photos (front, back, batch/MRP) and scan together';};
+  sRunBtn.onclick=runScanQueue;
   sCamBtn.onclick=()=>{const u=getScanUrl();if(!scanUrlOk(u)){showScanErr('Set up your Scanner Relay URL in Settings & backup first.',true);return;}sCamIn.value='';sCamIn.click();};
   sPickBtn.onclick=()=>{const u=getScanUrl();if(!scanUrlOk(u)){showScanErr('Set up your Scanner Relay URL in Settings & backup first.',true);return;}sPickIn.value='';sPickIn.click();};
-  sCamIn.onchange=e=>runScan(e.target.files&&e.target.files[0]);
-  sPickIn.onchange=e=>runScan(e.target.files&&e.target.files[0]);
+  sCamIn.onchange=e=>addScanFiles(e.target.files);
+  sPickIn.onchange=e=>addScanFiles(e.target.files);
   if(scanPreset&&scanPreset.data)applyScanData(scanPreset.data,scanPreset.thumbUrl||'');
   f.onsubmit=e=>{e.preventDefault();const d=formObj(f);const name=d.name.trim();if(!name)return;
     const exp=parseExpiry(d.exp);if(!exp){toast('Enter the expiry as MM/YYYY','err');return;}
@@ -1147,13 +1211,71 @@ function openProductForm(pid,scanPreset){
   };
 }
 ACT['prod-edit']=el=>{const p=getP(el.dataset.pid);if(!p)return;
+  const oldUnit=p.unit, oldPack=pack(p);
   const m=openModal(`<h2>Edit ${esc(p.name)}</h2><form id="pe" class="stack"><label>Medicine name<input name="name" required value="${esc(p.name)}"></label>
   <div class="two"><label>Generic name<input name="generic" value="${esc(p.generic||'')}"></label><label>Company<input name="company" value="${esc(p.company||'')}"></label></div>
   <label>Rack location<input name="rack" list="dl-racks-e" value="${esc(p.rack||'')}" placeholder="A-12 / Counter / Fridge"></label><datalist id="dl-racks-e">${[...new Set(['Counter','Fridge',...DB.products.map(x=>x.rack).filter(Boolean)])].map(r=>`<option value="${esc(r)}">`).join('')}</datalist>
-  <div class="two"><label>Low-stock alert at<input name="min" type="number" min="0" value="${p.minStock||''}" placeholder="${S().lowStock}"></label>${p.unit==='strip'?`<label>Loose tablet price<input name="loose" inputmode="decimal" value="${p.loosePrice||''}" placeholder="Auto"></label>`:'<div></div>'}</div>
-  <small>Sold as ${UNITS[p.unit].label}${p.unit==='strip'?' ('+pack(p)+' tablets per strip)':''}. This cannot be changed after stock is added. If it is wrong, delete the product and add it again.</small>
+  <fieldset><legend>Sold as (unit / pack type)</legend><div class="radios">${Object.keys(UNITS).map(k=>`<label><input type="radio" name="unit" value="${k}" ${k===oldUnit?'checked':''}><span>${UNITS[k].label}</span></label>`).join('')}</div></fieldset>
+  <div class="two"><label id="pePackRow" ${oldUnit==='strip'?'':'hidden'}>Tablets per strip<input name="pack" type="number" min="1" step="1" value="${oldPack}" inputmode="numeric"></label><label id="peLooseRow" ${oldUnit==='strip'?'':'hidden'}>Loose tablet price<input name="loose" inputmode="decimal" value="${p.loosePrice||''}" placeholder="Auto"></label></div>
+  <div id="peConvRow" class="card" style="padding:10px 12px;background:var(--surface2);border-style:dashed" hidden>
+    <label style="color:var(--ink)">Stock &amp; price when changing unit<select name="convMode">
+      <option value="keep">Keep exact number (e.g. 40 strips → 40 loose tablets)</option>
+      <option value="convert">Convert using tablets per strip (break strips into tablets)</option>
+    </select></label>
+    <small id="peConvHint" style="display:block;margin-top:4px"></small>
+  </div>
+  <label>Low-stock alert at<input name="min" type="number" min="0" value="${p.minStock||''}" placeholder="${S().lowStock}"></label>
   <div class="mfoot"><button class="btn" type="button" data-act="close-modal">Cancel</button><button class="btn primary" type="submit">Save</button></div></form>`);
-  $('#pe',m).onsubmit=e=>{e.preventDefault();const d=formObj(e.target);p.name=d.name.trim()||p.name;p.generic=d.generic.trim();p.company=d.company.trim();p.rack=(d.rack||'').trim();p.minStock=num(d.min);if(d.loose!==undefined)p.loosePrice=num(d.loose);save();closeAllModals();openProduct(p.id);refresh();};};
+  const f=$('#pe',m);
+  const updPe=()=>{
+    const nu=(f.querySelector('[name=unit]:checked')||{}).value||oldUnit;
+    const np=nu==='strip'?Math.max(1,parseInt(f.pack.value)||10):1;
+    $('#pePackRow',f).hidden=nu!=='strip';
+    $('#peLooseRow',f).hidden=nu!=='strip';
+    const changed=nu!==oldUnit||(nu==='strip'&&np!==oldPack);
+    $('#peConvRow',f).hidden=!changed||!p.batches.length;
+    const hint=$('#peConvHint',f);
+    if(changed&&p.batches.length){
+      const mode=f.convMode.value;
+      if(mode==='keep')hint.textContent=`Best for fixing an import mistake. Your existing batch numbers stay the same, just relabeled as ${UNITS[nu].label}.`;
+      else hint.textContent=`Multiplies/divides batch quantities using pack size (${oldPack} → ${np}).`;
+    }
+  };
+  f.addEventListener('change',updPe);
+  f.addEventListener('input',updPe);
+  updPe();
+  f.onsubmit=e=>{e.preventDefault();const d=formObj(f);
+    p.name=d.name.trim()||p.name;p.generic=d.generic.trim();p.company=d.company.trim();p.rack=(d.rack||'').trim();p.minStock=num(d.min);
+    const newUnit=d.unit||oldUnit;
+    const newPack=newUnit==='strip'?Math.max(1,parseInt(d.pack)||10):1;
+    if(newUnit!==oldUnit||newPack!==oldPack){
+      const convMode=d.convMode||'keep';
+      if(convMode==='keep'){
+        /* Keep exact display stock number: convert old stored pieces -> old primary units -> new stored pieces */
+        for(const b of p.batches){
+          const primary=b.qty/oldPack;
+          b.qty=Math.round(primary*newPack*1000)/1000;
+          b.initial=Math.round((b.initial/oldPack)*newPack*1000)/1000;
+        }
+      }else{
+        /* Convert using pack size: leave b.qty in individual tablets/pieces when moving between strip and loose */
+        for(const b of p.batches){
+          if(oldUnit==='strip'&&newUnit!=='strip'){
+            b.buy=r2(b.buy/oldPack);
+            b.sell=r2(b.sell/oldPack);
+          }else if(oldUnit!=='strip'&&newUnit==='strip'){
+            b.buy=r2(b.buy*newPack);
+            b.sell=r2(b.sell*newPack);
+          }
+        }
+      }
+      p.unit=newUnit;
+      p.pack=newPack;
+    }
+    if(p.unit==='strip'&&d.loose!==undefined)p.loosePrice=num(d.loose);
+    else if(p.unit!=='strip')p.loosePrice=0;
+    save();closeAllModals();openProduct(p.id);refresh();toast('Product updated','ok');
+  };};
 ACT['batch-edit']=el=>{const p=getP(el.dataset.pid),b=p&&p.batches.find(x=>x.id===el.dataset.bid);if(!b)return;const k=pack(p),s=Math.floor(b.qty/k),r=Math.round((b.qty-s*k)*1000)/1000;
   const m=openModal(`<h2>Edit batch ${esc(b.no)}</h2><form id="be" class="stack"><div class="two keep"><label>Batch number<input name="no" required value="${esc(b.no)}"></label><label>Expiry date<input name="exp" required value="${fmtExpiry(b.exp)}"></label></div>
   <div class="two keep"><label>Stock (${uLabel(p)}s)<input name="qty" type="number" min="0" step="1" value="${s}"></label>${k>1?`<label>Extra loose tablets<input name="extra" type="number" min="0" max="${k-1}" step="1" value="${r}"></label>`:'<div></div>'}</div>
@@ -1632,12 +1754,14 @@ function parseImpDate(s){
     const d=new Date(y,mo,da,hh,mm,ss);if(!isNaN(d.getTime()))return d.getTime();}
   const d=new Date(t);return isNaN(d.getTime())?Date.now():d.getTime();
 }
-function mapImpUnit(u){
+function mapImpUnit(u,fallback){
   const s=String(u||'').toLowerCase().trim();
-  if(/bottle|syrup|drop|susp|ml|vial/.test(s))return 'bottle';
-  if(/loose|tab|tablet|cap|capsule/.test(s)&&!/strip/.test(s))return 'loose';
+  if(!s)return fallback||'strip';
+  if(/bottle|syrup|drop|susp|ml|vial|inj/.test(s))return 'bottle';
+  if(/loose|tab|tablet|cap|capsule|pill/.test(s)&&!/strip/.test(s))return 'loose';
+  if(/strip|blister/.test(s))return 'strip';
   if(/other|pc|pcs|piece|box|pack|tube|cream|ointment|gel|inhaler|sachet/.test(s))return 'other';
-  return 'strip';
+  return fallback||'strip';
 }
 function guessCol(headers,aliases){
   const norm=headers.map(h=>String(h||'').toLowerCase().replace(/[^a-z0-9]/g,''));
@@ -1650,7 +1774,7 @@ function colSelectHTML(name,headers,defIdx,req){
 }
 function upsertImpProduct(rec){
   const name=String(rec.name||'').trim();if(!name)return 0;
-  const unit=mapImpUnit(rec.unit);
+  const unit=mapImpUnit(rec.unit,rec.defaultUnit);
   const pk=unit==='strip'?Math.max(1,parseInt(rec.pack)||10):1;
   let p=DB.products.find(x=>x.name.trim().toLowerCase()===name.toLowerCase()&&x.unit===unit);
   if(!p){p={id:uid(),name,generic:String(rec.generic||'').trim(),company:String(rec.company||'').trim(),rack:String(rec.rack||'').trim(),unit,pack:pk,loosePrice:0,minStock:0,batches:[],created:Date.now()};DB.products.push(p);}
@@ -1696,7 +1820,8 @@ function openInvImportModal(rows){
   <p class="muted" style="margin-top:-8px">Match the columns from your CSV file. Existing medicines and batches are kept.</p>
   <form id="impInvF" class="stack">
     <div class="two">${fields.map(([k,lbl,def,req])=>`<label>${lbl}${colSelectHTML(k,H,def,req)}</label>`).join('')}</div>
-    <label>Stock column represents<select name="inPieces"><option value="0" ${!defPieces?'selected':''}>Units (strips / bottles / boxes)</option><option value="1" ${defPieces?'selected':''}>Individual pieces / tablets</option></select></label>
+    <div class="two keep"><label>Default unit (when blank)<select name="defaultUnit">${Object.keys(UNITS).map(k=>`<option value="${k}">${UNITS[k].label}</option>`).join('')}</select></label>
+    <label>Stock column represents<select name="inPieces"><option value="0" ${!defPieces?'selected':''}>Units (strips / bottles / boxes)</option><option value="1" ${defPieces?'selected':''}>Individual pieces / tablets</option></select></label></div>
     <div class="sec-h">Preview (first ${prev.length} rows)</div>
     <div style="overflow:auto;max-height:150px;border:1px solid var(--line);border-radius:8px"><table style="font-size:.8rem"><thead><tr>${H.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${prev.map(r=>`<tr>${H.map((_,i)=>`<td>${esc(r[i]||'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <div class="mfoot"><button class="btn" type="button" data-act="close-modal">Cancel</button><button class="btn primary" type="submit">Import ${data.length} rows</button></div>
@@ -1707,7 +1832,7 @@ function openInvImportModal(rows){
     const get=(r,k)=>{const i=+d[k];return i>=0?(r[i]||''):'';};
     let count=0;
     for(const r of data){
-      count+=upsertImpProduct({name:get(r,'name'),generic:get(r,'generic'),company:get(r,'company'),rack:get(r,'rack'),unit:get(r,'unit'),pack:get(r,'pack'),batch:get(r,'batch'),exp:get(r,'exp'),qty:get(r,'qty'),buy:get(r,'buy'),sell:get(r,'sell'),inPieces:d.inPieces==='1'});
+      count+=upsertImpProduct({name:get(r,'name'),generic:get(r,'generic'),company:get(r,'company'),rack:get(r,'rack'),unit:get(r,'unit'),defaultUnit:d.defaultUnit||'strip',pack:get(r,'pack'),batch:get(r,'batch'),exp:get(r,'exp'),qty:get(r,'qty'),buy:get(r,'buy'),sell:get(r,'sell'),inPieces:d.inPieces==='1'});
     }
     save();closeModal(m);renderNav();refresh();
     toast(`Imported ${count} inventory entries`,'ok');
