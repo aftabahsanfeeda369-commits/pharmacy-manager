@@ -439,7 +439,7 @@ window.addEventListener('error',function(e){if(window.__pmReady)return;var v=doc
 <script>
 (function(){'use strict';
 /* HOW TO RELEASE AN UPDATE: change APP_VERSION below (e.g. '2026-12-16-3' -> '2026-12-16-4' or '1.0.1'), optionally set WHATS_NEW, and upload index.html. You do NOT need to change service-worker.js. */
-const APP_VERSION = '1.1.2';
+const APP_VERSION = '1.1.3';
 const WHATS_NEW = '• Editable Unit & Pack Type: You can now change a product\'s unit (Strip, Loose tablet, Bottle, Other) and tablets-per-strip anytime inside Edit Product, with an option to keep exact numbers or convert stock.\n• Smarter Inventory Import: Better unit detection (loose tablets, bottles, strips, pieces) plus a default unit fallback during CSV import.\n• Multi-Photo AI Box Scanner: Attach up to 6 photos per product (front, back, stamped side) with a thumbnail queue and scan them together.';
 /* ============ helpers ============ */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -1068,10 +1068,19 @@ function scanCardHTML(){
   const ok=scanUrlOk(u);
   return `<div class="card stack"><div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">AI Box Scanner</h3><span class="pill ${ok?'ok':'muted'}">${ok?'Ready':'Not configured'}</span></div>
   <div class="hint" style="margin-top:-4px">Scan medicine boxes (Bengali or English print + stamped batch, expiry, and MRP) inside <b>Inventory → Add product</b>. Only accounts on the owner's list can scan. You must be signed in with Google. Your Gemini API key stays private in the owner's Google Apps Script.</div>
-  <label>Scanner Relay URL (Google Apps Script <code>/exec</code>)<input type="url" data-in="set" data-k="scanRelayUrl" value="${esc(u)}" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" spellcheck="false"></label>
-  <div class="chips"><button class="btn" type="button" data-act="scan-test">Test connection</button><button class="btn" type="button" data-act="scan-plan">My plan &amp; scans left</button></div>
+  <label>Scanner Relay URL (Google Apps Script <code>/exec</code>)<input type="url" data-in="set" data-k="scanRelayUrl" id="scanUrlInp" readonly value="${esc(u)}" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" spellcheck="false"></label>
+  <div class="chips"><button class="btn" type="button" data-act="scan-test">Test connection</button><button class="btn" type="button" data-act="scan-plan">My plan &amp; scans left</button><button class="btn" type="button" data-act="scan-edit">Edit URL</button></div>
   <div class="hint">Images are compressed on your device before sending. Nothing is ever saved until you review and tap Save.</div></div>`;
 }
+ACT['scan-edit']=el=>{
+  const inp=document.getElementById('scanUrlInp');if(!inp)return;
+  if(inp.readOnly){
+    if(!confirm('Changing this URL can stop the scanner from working. Only edit it if the app owner told you to. Continue?'))return;
+    inp.readOnly=false;inp.focus();el.textContent='Lock URL';
+  }else{
+    inp.readOnly=true;el.textContent='Edit URL';
+  }
+};
 ACT['scan-test']=async()=>{
   const u=getScanUrl();
   if(!u){toast('Paste your Google Apps Script /exec URL first.','err');return;}
