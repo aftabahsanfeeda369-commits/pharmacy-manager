@@ -2,7 +2,7 @@
   "id": "./index.html",
   "name": "Pharmacy Manager",
   "short_name": "Pharmacy",
-  "description": "Billing, inventory, expiry alerts, returns and reports for a pharmacy. Works offline. Data stays on your device.",
+  "description": "Billing, inventory, expiry alerts, returns and reports for a pharmacy. Works offline. Data is stored on your device, with optional Google Drive backup.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
