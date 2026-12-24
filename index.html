@@ -410,6 +410,10 @@ body{overscroll-behavior-y:contain}
 .rcv-grid label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;font-weight:700;color:var(--ink2)}
 .rcv-note{min-height:1.2em;margin:8px 0 0}
 .rcv-foot{position:sticky;bottom:8px;margin-top:6px;z-index:5}
+.inv-pick{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin:8px 0}
+.inv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.inv-grid label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;font-weight:700;color:var(--ink2)}
+@media(max-width:700px){.inv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.inv-pick{grid-template-columns:1fr}}
 .rord-row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
 .rord-nm b,.rord-nm small{display:block}.rord-nm small{color:var(--ink2);font-size:.82rem}
 .rord-q{display:flex;align-items:center;gap:6px}.rord-q input{width:84px}
@@ -439,8 +443,8 @@ window.addEventListener('error',function(e){if(window.__pmReady)return;var v=doc
 <script>
 (function(){'use strict';
 /* HOW TO RELEASE AN UPDATE: change APP_VERSION below (e.g. '2026-12-16-3' -> '2026-12-16-4' or '1.0.1'), optionally set WHATS_NEW, and upload index.html. You do NOT need to change service-worker.js. */
-const APP_VERSION = '1.1.3';
-const WHATS_NEW = '• Editable Unit & Pack Type: You can now change a product\'s unit (Strip, Loose tablet, Bottle, Other) and tablets-per-strip anytime inside Edit Product, with an option to keep exact numbers or convert stock.\n• Smarter Inventory Import: Better unit detection (loose tablets, bottles, strips, pieces) plus a default unit fallback during CSV import.\n• Multi-Photo AI Box Scanner: Attach up to 6 photos per product (front, back, stamped side) with a thumbnail queue and scan them together.';
+const APP_VERSION = '1.1.5';
+const WHATS_NEW = '• Full invoice scan: in Receive stock you can now choose between batch and expiry scan or a full invoice scan that fills in the delivery list for you to check.';
 /* ============ helpers ============ */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -920,15 +924,15 @@ function rcvLoad(){if(RCV.loaded)return;RCV.loaded=true;
 function rcvSave(){try{lsSet('pm_rcv_draft',RCV.lines.length?JSON.stringify(RCV.lines):null);}catch(e){}}
 function rcvAdd(pid,qty){const p=getP(pid);if(!p)return;const b=lastBatch(p);
   RCV.lines.push({id:uid(),pid:p.id,batch:'',exp:'',qty:qty?String(qty):'',buy:b?String(b.buy):'',sell:b?String(b.sell):''});rcvSave();}
-function rcvNote(L){const p=getP(L.pid);if(!p)return '';const u=uLabel(p);
+function rcvNote(L){const p=rcvProd(L);if(!p)return '';const u=uLabel(p);
   if(String(L.exp||'').trim()){const e=parseExpiry(L.exp);if(!e)return 'Expiry: use MM/YYYY, for example 08/2028';if(daysLeft(e)<0)return 'This expiry date is already in the past';}
   const b=num(L.buy),s=num(L.sell);
   if(b>0&&s>0){const pr=s-b;return pr<0?`Selling price is lower than buying price (loss ${fx(-pr)} per ${u})`:`Profit ${fx(pr)} per ${u} (${(pr/s*100).toFixed(1)}% margin)`;}
   return '';}
 function rcvLinesHTML(){
   if(!RCV.lines.length)return `<div class="card empty"><h3>No items yet</h3><p>Search a medicine above, or tap one of the quick buttons. Prices are filled in from the last batch, so you only type batch, expiry and quantity.</p></div>`;
-  return RCV.lines.map(L=>{const p=getP(L.pid);if(!p)return '';const b=lastBatch(p),u=uLabel(p);
-    return `<div class="card rcv-line" data-lid="${L.id}"><div class="rcv-h"><div><b>${esc(p.name)}</b><small>${esc(UNITS[p.unit].label)} · In stock: ${esc(fmtQty(p,pStock(p)))}${b?' · Last batch '+esc(b.no)+' (exp '+esc(fmtExpiry(b.exp))+')':''}</small></div><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" data-act="rcv-scan" data-lid="${L.id}">Scan batch/exp</button><button class="btn sm danger" type="button" data-act="rcv-rm" data-lid="${L.id}">Remove</button></span></div>
+  return RCV.lines.map(L=>{const p=rcvProd(L);if(!p)return '';const b=lastBatch(p),u=uLabel(p);
+    return `<div class="card rcv-line" data-lid="${L.id}"><div class="rcv-h"><div><b>${esc(p.name)}</b><small>${getP(p.id)?'':'New product · '}${esc(UNITS[p.unit].label)} · In stock: ${esc(fmtQty(p,pStock(p)))}${b?' · Last batch '+esc(b.no)+' (exp '+esc(fmtExpiry(b.exp))+')':''}</small></div><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" data-act="rcv-scan" data-lid="${L.id}">Scan</button><button class="btn sm danger" type="button" data-act="rcv-rm" data-lid="${L.id}">Remove</button></span></div>
     <div class="rcv-grid">
       <label>Batch<input data-in="rcv-f" data-lid="${L.id}" data-k="batch" value="${esc(L.batch)}" placeholder="e.g. B2406" autocomplete="off"></label>
       <label>Expiry<input data-in="rcv-f" data-lid="${L.id}" data-k="exp" value="${esc(L.exp)}" placeholder="MM/YYYY" inputmode="numeric" autocomplete="off"></label>
@@ -936,6 +940,7 @@ function rcvLinesHTML(){
       <label>Buy price / ${esc(u)}<input data-in="rcv-f" data-lid="${L.id}" data-k="buy" value="${esc(L.buy)}" inputmode="decimal" autocomplete="off"></label>
       <label>Sell price / ${esc(u)}<input data-in="rcv-f" data-lid="${L.id}" data-k="sell" value="${esc(L.sell)}" inputmode="decimal" autocomplete="off"></label>
     </div>
+    ${L.inv?`<div class="hint">${esc(L.inv)}</div>`:''}
     <div class="rcv-note hint" data-note="${L.id}">${esc(rcvNote(L))}</div>
     ${b?`<div class="chips"><button class="chipb" type="button" data-act="rcv-same" data-lid="${L.id}">Use last batch prices (${esc(money(b.buy))} / ${esc(money(b.sell))})</button></div>`:''}</div>`;}).join('');}
 function rcvFootHTML(){const n=RCV.lines.length;let cost=0;for(const L of RCV.lines)cost+=num(L.qty)*num(L.buy);
@@ -947,10 +952,10 @@ function rcvResults(){const r=$('#rcvRes');if(!r)return;const q=RCV.q.trim();if(
   const list=findProducts(q,12);RCV.list=list;r.hidden=false;
   r.innerHTML=list.map(p=>{const b=lastBatch(p);return `<button type="button" class="res" data-act="rcv-add" data-pid="${p.id}"><span class="r1"><b>${esc(p.name)}</b><small>${esc([p.generic,p.company].filter(Boolean).join(' · '))||'&nbsp;'}</small></span><span class="r2"><b>${esc(fmtQty(p,pStock(p)))}</b><span>${b?'last buy '+esc(money(b.buy)):'no batches yet'}</span></span></button>`;}).join('')
     +`<div class="res-none">${list.length?'Not in the list?':'No medicine found for "'+esc(q)+'".'} <button type="button" class="btn sm" data-act="rcv-new">Add as new product</button></div>`;}
-PAGES.receive=()=>{rcvLoad();RCV.lines=RCV.lines.filter(L=>getP(L.pid));
+PAGES.receive=()=>{rcvLoad();RCV.lines=RCV.lines.filter(L=>rcvProd(L));
   const freq=DB.products.filter(p=>p.batches.length).sort((a,b)=>b.batches.length-a.batches.length||a.name.localeCompare(b.name)).slice(0,8);
   const low=lowStockList().length,n=RCV.lines.length;
-  return `<div class="ph"><h1>Receive stock</h1><div class="ph-actions">${low?`<button class="btn" data-act="reorder-open">Reorder list (${low})</button>`:''}<button class="btn primary" id="rcvSaveTop" data-act="rcv-save">Save all${n?' ('+n+')':''}</button></div></div>
+  return `<div class="ph"><h1>Receive stock</h1><div class="ph-actions">${low?`<button class="btn" data-act="reorder-open">Reorder list (${low})</button>`:''}<button class="btn" type="button" data-act="rcv-scan-menu">Scan</button><button class="btn primary" id="rcvSaveTop" data-act="rcv-save">Save all${n?' ('+n+')':''}</button></div></div>
   <div class="card" style="margin-bottom:14px"><div class="stack"><input id="rcvq" data-in="rcv-q" placeholder="Search medicine to add" autocomplete="off" value="${esc(RCV.q)}">
     <div class="card" id="rcvRes" hidden style="padding:0;max-height:320px;overflow:auto"></div>
     ${freq.length?`<div class="hint">Often restocked</div><div class="chips">${freq.map(p=>`<button class="chipb" type="button" data-act="rcv-add" data-pid="${p.id}">+ ${esc(p.name)}</button>`).join('')}</div>`:''}</div></div>
@@ -964,8 +969,9 @@ INP['rcv-f']=(el,e)=>{const L=RCV.lines.find(x=>x.id===el.dataset.lid);if(!L)ret
   L[el.dataset.k]=v;rcvSave();const nt=$(`[data-note="${L.id}"]`);if(nt)nt.textContent=rcvNote(L);rcvFoot();};
 ACT['rcv-add']=el=>{rcvAdd(el.dataset.pid);RCV.q='';const q=$('#rcvq');if(q)q.value='';rcvResults();rcvRender(true);};
 ACT['rcv-rm']=el=>{RCV.lines=RCV.lines.filter(L=>L.id!==el.dataset.lid);rcvSave();rcvRender(false);};
-ACT['rcv-same']=el=>{const L=RCV.lines.find(x=>x.id===el.dataset.lid),p=L&&getP(L.pid),b=p&&lastBatch(p);if(!b)return;L.buy=String(b.buy);L.sell=String(b.sell);rcvSave();rcvRender(false);};
-ACT['rcv-scan']=el=>{const lid=el.dataset.lid;const L=RCV.lines.find(x=>x.id===lid);if(!L)return;
+ACT['rcv-same']=el=>{const L=RCV.lines.find(x=>x.id===el.dataset.lid),p=L&&rcvProd(L),b=p&&lastBatch(p);if(!b)return;L.buy=String(b.buy);L.sell=String(b.sell);rcvSave();rcvRender(false);};
+ACT['rcv-scan']=el=>rcvScanChooser(el.dataset.lid);
+function rcvScanBatch(el){const lid=el.dataset.lid;const L=RCV.lines.find(x=>x.id===lid);if(!L)return;
   const url=getScanUrl();if(!scanUrlOk(url)){toast('Set up your Scanner Relay URL in Settings & backup first.','err');return;}
   const input=document.createElement('input');input.type='file';input.accept='image/*';input.capture='environment';
   input.onchange=async()=>{const file=input.files&&input.files[0];if(!file)return;
@@ -982,13 +988,240 @@ ACT['rcv-scan']=el=>{const lid=el.dataset.lid;const L=RCV.lines.find(x=>x.id===l
       toast('Batch & expiry updated','ok');
     }catch(err){toast((err&&err.message)||'Batch scan failed','err');}
     finally{el.disabled=false;el.textContent=prevTxt;}};
-  input.click();};
+  input.click();}
+
+/* ---------------- Receive stock: scan mode chooser + full invoice scan ---------------- */
+const INV={photos:[],rows:null,meta:null,busy:false};
+const rcvProd=L=>getP(L.pid)||L.np||null;
+
+function rcvScanChooser(lid){
+  const opt=(id,title,sub)=>`<button type="button" class="res" id="${id}"><span class="r1"><b>${title}</b><small>${sub}</small></span></button>`;
+  const m=openModal(`<h2>Choose scan mode</h2><div class="card" style="padding:0;overflow:hidden">${
+    opt('smBatch','সাধারণ স্ক্যান · Batch &amp; expiry','Reads only the batch number and expiry date for one medicine')}${
+    opt('smInv','পুরো ইনভয়েস স্ক্যান · Full invoice','Reads medicine name, batch, pack size, quantity and trade price from invoice photos')}</div>
+    <div id="smPick" class="chips" style="margin-top:12px"></div>`,{noFocus:true});
+  const run=id=>{closeModal(m);const b=$(`[data-act="rcv-scan"][data-lid="${id}"]`);if(b)rcvScanBatch(b);};
+  $('#smBatch',m).onclick=()=>{
+    if(lid){run(lid);return;}
+    if(!RCV.lines.length){toast('Add a medicine to the list first, then scan its batch and expiry','err');return;}
+    if(RCV.lines.length===1){run(RCV.lines[0].id);return;}
+    const box=$('#smPick',m);
+    box.innerHTML='<div class="hint" style="width:100%">Which medicine?</div>'+RCV.lines.map(L=>{const p=rcvProd(L);return p?`<button type="button" class="chipb" data-sm="${L.id}">${esc(p.name)}${L.batch?' · '+esc(L.batch):''}</button>`:'';}).join('');
+    $$('[data-sm]',box).forEach(b=>b.onclick=()=>run(b.dataset.sm));};
+  $('#smInv',m).onclick=()=>{closeModal(m);invOpen();};
+}
+ACT['rcv-scan-menu']=()=>rcvScanChooser('');
+
+/* --- strict name matching: only an exact name is selected automatically --- */
+const INV_FORMS=[['tab',/\b(tab|tabs|tablet|tablets)\b/],['cap',/\b(cap|caps|capsule|capsules)\b/],['syr',/\b(syr|syrup|susp|suspension|solution)\b/],['drop',/\b(drop|drops)\b/],['inj',/\b(inj|injection|vial|ampoule|amp)\b/],['top',/\b(cream|ointment|oint|gel|lotion)\b/],['supp',/\b(supp|suppository|suppositories)\b/]];
+function invParts(name){
+  let s=String(name||'').toLowerCase().replace(/(\d)([a-z])/g,'$1 $2').replace(/([a-z])(\d)/g,'$1 $2');
+  const hit=INV_FORMS.find(f=>f[1].test(s));
+  INV_FORMS.forEach(f=>{s=s.replace(new RegExp(f[1].source,'g'),' ');});
+  s=s.replace(/\b(mg|ml|mcg|gm|g|iu|bp|usp|ip)\b/g,' ').replace(/[^a-z0-9.%]+/g,' ').trim();
+  return {key:s.split(/\s+/).filter(Boolean).sort().join(' '),form:hit?hit[0]:''};
+}
+function invSuggest(it){
+  const out=findScanMatches(it);
+  const first=String(it.name||'').trim().split(/[\s\-]+/)[0]||'';
+  if(first.length>=3)for(const p of findProducts(first,8))if(!out.includes(p))out.push(p);
+  return out;
+}
+function invExact(it){
+  const q=invParts(it.name);if(!q.key)return null;
+  const liquid=it.unitHint==='bottle';
+  const hits=DB.products.filter(p=>{const a=invParts(p.name);
+    return a.key===q.key&&!(a.form&&q.form&&a.form!==q.form)&&!(liquid&&p.unit==='strip')&&!(it.unitHint==='strip'&&p.unit==='bottle');});
+  return hits.length===1?hits[0]:null;
+}
+/* "10x10" / "3 x 10" -> strips and tablets per strip; "30's" -> total tablets */
+function invPack(it){
+  let strips=Math.max(0,Math.floor(num(it.stripsPerPack))),per=Math.max(0,Math.floor(num(it.perStrip))),total=0;
+  const t=String(it.packSize||'').toLowerCase();let m;
+  if((m=t.match(/(\d+)\s*[x×*]\s*(\d+)/))){strips=strips||+m[1];per=per||+m[2];}
+  else if((m=t.match(/^\s*(\d+)\s*('?s|pcs?|tabs?|caps?)?\s*$/)))total=+m[1];
+  if(strips&&per)total=strips*per;
+  return {strips,per,total};
+}
+/* How many stock units (strip / bottle / tablet) make ONE invoice quantity. 0 = unknown, the user must enter it. */
+function invFactor(it,unit,perStrip){
+  const k=invPack(it),qu=String(it.qtyUnit||'').toLowerCase(),per=perStrip||k.per;
+  if(unit==='strip'){
+    if(qu==='strip')return 1;
+    if(qu==='piece')return per?1/per:0;
+    if(k.strips)return k.strips;
+    return k.total&&per&&k.total%per===0?k.total/per:0;
+  }
+  if(unit==='loose')return qu==='piece'?1:qu==='strip'?per:k.total;
+  return qu==='box'?(k.total||0):1;
+}
+function invRowUnit(r){const p=r.pick&&r.pick!=='new'&&r.pick!=='skip'?getP(r.pick):null;return p?{p,unit:p.unit,per:pack(p)}:{p:null,unit:r.unit,per:r.unit==='strip'?Math.floor(num(r.perStrip)):0};}
+function invAutoFactor(r){const u=invRowUnit(r);const f=invFactor(r.it,u.unit,u.per);r.factor=f?String(Math.round(f*10000)/10000):'';}
+function invCalc(r){
+  const f=num(r.factor),q=num(r.qty)+num(r.bonus);
+  const units=f>0?Math.round(q*f*1000)/1000:0;
+  const buy=f>0&&num(r.tp)>0?r2(num(r.tp)/f):0;
+  const u=invRowUnit(r),last=u.p?lastBatch(u.p):null;
+  const mrp=num(r.it.mrp);
+  const sell=f>0&&mrp>0&&mrp>=num(r.tp)?r2(mrp/f):(last?last.sell:0);
+  return {units,buy,sell,u};
+}
+function invProblem(r){
+  if(r.pick==='skip')return '';
+  if(!r.pick)return 'Choose which medicine this is';
+  if(r.pick==='new'&&!String(r.name).trim())return 'Enter the medicine name';
+  if(r.pick==='new'&&r.unit==='strip'&&!(num(r.perStrip)>=1))return 'Enter tablets per strip';
+  if(!(num(r.qty)>0))return 'Enter the quantity';
+  if(!(num(r.factor)>0))return 'Enter how many stock units are in 1 invoice quantity';
+  const c=invCalc(r);
+  if(c.u.unit!=='loose'&&Math.abs(c.units-Math.round(c.units))>0.001)return 'Quantity is not a whole number. Check the conversion';
+  return '';
+}
+function invInfo(r){
+  const c=invCalc(r),u=(UNITS[c.u.unit]||UNITS.other).u,out=[];
+  if(c.units>0)out.push(`Adds ${c.units} ${u}${c.units===1?'':'s'}${c.buy?` at ${money(c.buy)} per ${u}`:''}`);
+  const total=num(r.it.lineTotal),calc=num(r.qty)*num(r.tp);
+  if(total>0&&calc>0&&Math.abs(calc-total)>Math.max(1,total*0.01))out.push(`Check: qty × TP = ${money(r2(calc))}, invoice line shows ${money(total)}`);
+  const batch=String(r.batch).trim().toLowerCase();
+  if(batch&&c.u.p&&RCV.lines.some(L=>L.pid===c.u.p.id&&String(L.batch).trim().toLowerCase()===batch))out.push('This batch is already in your receive list');
+  if(r.exp){const e=parseExpiry(r.exp);if(!e)out.push('Check expiry (MM/YYYY)');else if(daysLeft(e)<0)out.push('Expiry is in the past');}
+  if(r.it.note)out.push(String(r.it.note));
+  return out.join(' · ');
+}
+function invMakeRow(it){
+  const exact=invExact(it),sugg=invSuggest(it);
+  const k=invPack(it);
+  const r={it,sugg,name:String(it.name||'').trim(),pick:exact?exact.id:(sugg.length?'':'new'),
+    unit:UNITS[it.unitHint]?it.unitHint:(k.per>1?'strip':'other'),perStrip:k.per?String(k.per):'',
+    batch:String(it.batch||'').trim(),exp:String(it.exp||'').trim(),
+    qty:num(it.qty)>0?String(num(it.qty)):'',bonus:num(it.bonusQty)>0?String(num(it.bonusQty)):'',
+    tp:num(it.tradePrice)>0?String(num(it.tradePrice)):'',factor:''};
+  invAutoFactor(r);return r;
+}
+
+function invOptions(r){
+  const list=r.sugg.slice(0,12);const cur=getP(r.pick);if(cur&&!list.includes(cur))list.unshift(cur);
+  const o=(v,t)=>`<option value="${esc(v)}" ${r.pick===v?'selected':''}>${esc(t)}</option>`;
+  return o('','Choose medicine…')+list.map(p=>o(p.id,p.name+' ('+UNITS[p.unit].label+')')).join('')+o('new','+ Add as new product')+o('skip','Do not add this line');
+}
+function invRowHTML(r,i){
+  const inp=(k,label,extra)=>`<label>${label}<input data-ik="${k}" value="${esc(r[k])}" autocomplete="off" ${extra||''}></label>`;
+  const u=invRowUnit(r);
+  return `<div class="card rcv-line inv-row" data-i="${i}">
+    <div style="font-weight:700">${i+1}. ${esc(r.it.name||'(name unreadable)')} <small class="muted">${esc(r.it.packSize||'')}</small></div>
+    <div class="inv-pick"><select data-ik="pick">${invOptions(r)}</select><input data-isearch placeholder="Search other medicine" autocomplete="off"></div>
+    <div class="inv-grid">
+      ${r.pick==='new'?inp('name','New medicine name')+`<label>Sold as<select data-ik="unit">${Object.keys(UNITS).map(k=>`<option value="${k}" ${k===r.unit?'selected':''}>${UNITS[k].label}</option>`).join('')}</select></label>`+(r.unit==='strip'?inp('perStrip','Tablets per strip','inputmode="numeric"'):''):''}
+      ${inp('batch','Batch')}${inp('exp','Expiry','placeholder="MM/YYYY"')}
+      ${inp('qty','Invoice quantity','inputmode="decimal"')}${inp('bonus','Bonus / free','inputmode="decimal"')}
+      ${inp('tp','Trade price (per 1 qty)','inputmode="decimal"')}${inp('factor',esc((UNITS[u.unit]||UNITS.other).u)+'s in 1 qty','inputmode="decimal"')}
+    </div>
+    <div class="hint" data-info>${esc(invInfo(r))}</div>
+    <div class="hint bad" data-prob>${esc(invProblem(r))}</div></div>`;
+}
+
+function invOpen(){
+  const url=getScanUrl();if(!scanUrlOk(url)){toast('Set up your Scanner Relay URL in Settings & backup first.','err');return;}
+  const m=openModal('<h2>Full invoice scan</h2><div id="invBody" class="stack"></div>',{wide:true,sticky:true,noFocus:true});
+  const body=$('#invBody',m);
+  const draw=()=>{if(!body.isConnected)return;INV.rows?drawReview():drawPhotos();};
+
+  function drawPhotos(){
+    const n=INV.photos.length;
+    body.innerHTML=`<div class="hint">Photograph the whole invoice, flat and in good light. For long invoices add up to 6 photos, one per page or section, without overlapping rows.</div>
+      <div class="chips"><button type="button" class="btn" id="invCam" ${INV.busy||n>=6?'disabled':''}>Take photo</button><button type="button" class="btn" id="invPick" ${INV.busy||n>=6?'disabled':''}>Choose images</button></div>
+      <div class="scan-queue">${INV.photos.map((p,i)=>`<div class="scan-qitem"><img src="${esc(p.dataUrl)}" alt="Page ${i+1}">${INV.busy?'':`<button type="button" class="scan-qrm" data-rm="${i}">×</button>`}</div>`).join('')}</div>
+      ${INV.busy?'<div class="scan-bar"></div><div class="hint">Reading the invoice. This can take up to a minute.</div>':''}
+      <div class="scan-note err" id="invErr" hidden></div>
+      <div class="mfoot"><button type="button" class="btn primary" id="invRun" ${!n||INV.busy?'disabled':''}>Read invoice</button></div>
+      <input type="file" id="invCamFile" accept="image/*" capture="environment" hidden><input type="file" id="invPickFile" accept="image/*" multiple hidden>`;
+    const cam=$('#invCamFile',body),pick=$('#invPickFile',body);
+    $('#invCam',body).onclick=()=>cam.click();$('#invPick',body).onclick=()=>pick.click();
+    const add=async e=>{try{for(const file of Array.from(e.target.files||[]).slice(0,6-INV.photos.length))INV.photos.push(await compressScanImage(file,1800,0.82));}catch(err){toast((err&&err.message)||'Could not read that photo','err');}draw();};
+    cam.onchange=add;pick.onchange=add;
+    $$('[data-rm]',body).forEach(b=>b.onclick=()=>{INV.photos.splice(+b.dataset.rm,1);draw();});
+    $('#invRun',body).onclick=read;
+  }
+
+  async function read(){
+    if(INV.busy||!INV.photos.length)return;INV.busy=true;draw();
+    let error='';
+    try{
+      let tok='';try{tok=await ensureToken();}catch(e){throw new Error('Sign in with Google first (Settings & backup), then scan again.');}
+      /* Check the relay version first, so an old relay does not use up a scan. */
+      let info=null;try{info=await(await fetch(url)).json();}catch(e){}
+      if(info&&info.service&&!(info.version>=3))throw new Error('Invoice scan needs the updated relay script. Ask the app owner to deploy the new version.');
+      const res=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:tok,mode:'invoice',images:INV.photos.map(p=>({image:p.base64,mime:p.mime}))})});
+      const json=await res.json();
+      if(!json||!json.ok||!json.data)throw new Error((json&&json.error)||'Could not read the invoice.');
+      const items=Array.isArray(json.data.items)?json.data.items.filter(x=>x&&typeof x==='object'):[];
+      if(!items.length)throw new Error('No medicine lines were found. Try a clearer, closer photo.');
+      INV.meta=json.data;INV.rows=items.map(invMakeRow);
+      if(json.usage&&json.usage.limit>=0)toast('Scans left today: '+Math.max(0,json.usage.limit-json.usage.used));
+    }catch(err){error=(err&&err.message)||'Scan failed. Check your internet connection.';}
+    INV.busy=false;
+    if(!body.isConnected){toast(error||'Invoice is ready. Open full invoice scan to review it.',error?'err':'ok');return;}
+    draw();
+    if(error){const e=$('#invErr',body);e.textContent=error;e.hidden=false;}
+  }
+
+  function drawReview(){
+    const d=INV.meta||{},warns=Array.isArray(d.warnings)?d.warnings.filter(Boolean):[];
+    body.innerHTML=`<div class="hint">${esc([d.supplier,d.invoiceNo&&'Invoice '+d.invoiceNo,d.date].filter(Boolean).join(' · '))}</div>
+      <div class="hint">Compare every line with the paper invoice. Nothing is added to stock until you press Save all on the Receive stock page.</div>
+      ${warns.length?`<div class="scan-note warn">${esc(warns.join(' · '))}</div>`:''}
+      <div>${INV.rows.map(invRowHTML).join('')}</div>
+      <div class="mfoot"><button type="button" class="btn" id="invAgain">Discard and rescan</button><button type="button" class="btn primary" id="invAdd">Add to receive stock</button></div>`;
+    $('#invAgain',body).onclick=()=>{if(!confirm('Discard the scanned lines?'))return;INV.rows=null;INV.meta=null;INV.photos=[];draw();};
+    $('#invAdd',body).onclick=commit;
+    $$('.inv-row',body).forEach(wireRow);
+  }
+  function wireRow(el){
+    const i=+el.dataset.i,r=INV.rows[i];
+    const redraw=()=>{const t=document.createElement('div');t.innerHTML=invRowHTML(r,i);const n=t.firstElementChild;el.replaceWith(n);wireRow(n);};
+    $$('[data-ik]',el).forEach(x=>{
+      const k=x.dataset.ik;
+      if(k==='pick'||k==='unit')x.onchange=()=>{r[k]=x.value;invAutoFactor(r);redraw();};
+      else x.oninput=()=>{r[k]=x.value;if(k==='perStrip'){invAutoFactor(r);const f=$('[data-ik="factor"]',el);if(f)f.value=r.factor;}
+        $('[data-info]',el).textContent=invInfo(r);$('[data-prob]',el).textContent=invProblem(r);};
+    });
+    $('[data-isearch]',el).oninput=e=>{const q=e.target.value.trim();r.sugg=q?findProducts(q,12):invSuggest(r.it);$('[data-ik="pick"]',el).innerHTML=invOptions(r);};
+  }
+
+  function commit(){
+    const bad=INV.rows.findIndex(r=>invProblem(r));
+    if(bad>=0){toast('Line '+(bad+1)+': '+invProblem(INV.rows[bad]),'err');const el=$(`.inv-row[data-i="${bad}"]`,body);if(el)el.scrollIntoView({block:'center',behavior:'smooth'});return;}
+    const made={};let n=0;
+    for(const r of INV.rows){
+      if(r.pick==='skip')continue;
+      const c=invCalc(r);let p=c.u.p,np=null;
+      if(!p){
+        const name=String(r.name).trim(),key=name.toLowerCase()+'|'+r.unit;
+        p=DB.products.find(x=>x.name.trim().toLowerCase()===name.toLowerCase()&&x.unit===r.unit);
+        if(!p){
+          /* a new product is only written to inventory when the user presses Save all */
+          np=made[key]||(made[key]={id:uid(),name,generic:String(r.it.generic||'').trim(),company:String(r.it.company||(INV.meta&&INV.meta.supplier)||'').trim(),rack:'',unit:r.unit,pack:r.unit==='strip'?Math.max(1,Math.floor(num(r.perStrip))):1,loosePrice:0,minStock:0,batches:[],created:Date.now()});
+          p=np;
+        }
+      }
+      const last=lastBatch(p);
+      const line={id:uid(),pid:p.id,batch:r.batch,exp:r.exp,qty:String(c.units),buy:c.buy?String(c.buy):(last?String(last.buy):''),sell:c.sell?String(c.sell):'',
+        inv:`Invoice: ${r.it.packSize?'pack '+r.it.packSize+', ':''}qty ${r.qty}${num(r.bonus)?' + '+r.bonus+' bonus':''}${num(r.tp)?', TP '+r.tp:''}`};
+      if(np)line.np=np;
+      RCV.lines.push(line);n++;
+    }
+    INV.rows=null;INV.meta=null;INV.photos=[];rcvSave();closeModal(m);
+    if(UI.page==='receive')rcvRender(false);else go('receive');
+    toast(n?n+' item'+(n===1?'':'s')+' added. Check them, then press Save all':'No lines were added',n?'ok':'err');
+  }
+  draw();
+}
 ACT['rcv-clear']=()=>{if(!RCV.lines.length)return;if(!confirm('Remove all items from this delivery list?'))return;RCV.lines=[];rcvSave();rcvRender(false);};
 ACT['rcv-new']=()=>{const q=RCV.q.trim();openProductForm();const nf=$('#pf [name=name]');if(nf&&q)nf.value=q;};
 ACT['rcv-save']=()=>{
   if(!RCV.lines.length){toast('Add at least one medicine first','err');return;}
   const rows=[];
-  for(const L of RCV.lines){const p=getP(L.pid);if(!p)continue;
+  for(const L of RCV.lines){const p=rcvProd(L);if(!p)continue;
     const fail=(k,msg)=>{toast(p.name+': '+msg,'err');const el=$(`[data-lid="${L.id}"][data-k="${k}"]`);if(el){el.focus();try{el.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}}return null;};
     const batch=String(L.batch||'').trim();if(!batch){fail('batch','enter the batch number');return;}
     const exp=parseExpiry(L.exp);if(!exp){fail('exp','enter the expiry as MM/YYYY');return;}
@@ -1000,7 +1233,9 @@ ACT['rcv-save']=()=>{
   const nExp=rows.filter(r=>daysLeft(r.exp)<0).length,nLoss=rows.filter(r=>r.sell<r.buy).length;
   if(nExp&&!confirm(nExp+' item'+(nExp===1?' has':'s have')+' an expiry date in the past. Save anyway?'))return;
   if(nLoss&&!confirm(nLoss+' item'+(nLoss===1?' has':'s have')+' a selling price lower than the buying price. Save anyway?'))return;
-  for(const r of rows){const p=r.p,pcs=Math.round(r.q*pack(p)*1000)/1000;
+  for(const r of rows){let p=r.p;
+    if(!getP(p.id)){const same=DB.products.find(x=>x.name.trim().toLowerCase()===p.name.trim().toLowerCase()&&x.unit===p.unit);if(same)p=same;else DB.products.push(p);}else p=getP(p.id);
+    const pcs=Math.round(r.q*pack(p)*1000)/1000;
     const ex=p.batches.find(b=>b.no.trim().toLowerCase()===r.batch.toLowerCase());
     if(ex){ex.qty=Math.round((ex.qty+pcs)*1000)/1000;ex.buy=r.buy;ex.sell=r.sell;ex.exp=r.exp;}
     else p.batches.push({id:uid(),no:r.batch,exp:r.exp,qty:pcs,initial:pcs,buy:r.buy,sell:r.sell,added:Date.now()});}
@@ -2405,6 +2640,8 @@ function syncSchedule(){if(!GS.signed||GS.conflict)return;clearTimeout(GS.timer)
   if(!navigator.onLine){setSync('offline');return;}
   if(GS.state==='auth'&&GS.authLost&&Date.now()<GS.silentNext){syncUI();return;}
   GS.timer=setTimeout(()=>syncRun(),2500);}                                /* wait 2.5 s after the last change */
+async function enforceAccess(){if(!GS.signed)return;const a=navigator.onLine&&GS.token?await accessCheck():leaseCheck();if(!a.ok){gdForceOut();loginGateShow(a.msg);}}
+setInterval(()=>{if(GS.signed&&!LOGIN_LOCK)enforceAccess();},300000);
 function gdStartTimers(){if(GS.poll)return;
   GS.poll=setInterval(()=>{if(GS.signed&&!document.hidden&&navigator.onLine&&!GS.busy&&!GS.conflict)syncRun();},90000);}
 
@@ -2526,6 +2763,46 @@ ACT['gd-keep-local']=async el=>{const c=GS.conflict;if(!c||GS.busy)return;
   }catch(e){gdFail(e);toast(msgOf(e,'That did not work'),'err');}
   finally{GS.busy=false;GS.interactive=false;btns.forEach(b=>{if(b.isConnected)b.disabled=false;});if(redo)syncRun({user:true});}};
 
+/* Paid-access check: asks the relay if this Google account is on the owner's list. Only a clear "not allowed / expired" answer blocks.
+   Network problems, offline, or a relay hiccup never lock anyone out. */
+const LEASE_DAYS=3, LEASE_KEY='pm_lease';
+function leaseGet(){try{return JSON.parse(localStorage.getItem(LEASE_KEY)||'null');}catch(e){return null;}}
+function leaseSet(o){try{localStorage.setItem(LEASE_KEY,JSON.stringify(o));}catch(e){}}
+function leaseDate(ms,tz){try{return new Intl.DateTimeFormat('en-CA',{timeZone:tz||'Asia/Dhaka',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms));}catch(e){return new Date(ms).toISOString().slice(0,10);}}
+/* Works offline: uses the server's clock (remembered from the last online check), not just the phone clock. */
+function leaseCheck(){
+  let L=leaseGet();const nowPhone=Date.now();
+  if(!L){leaseSet({serverAt:nowPhone,offset:0,maxSeen:nowPhone,until:'',tz:'Asia/Dhaka'});return {ok:true};}   /* first run after update: starts a grace period */
+  if(nowPhone<(L.maxSeen||0)-5*60000)return {ok:false,msg:'Your device clock looks wrong (it moved backwards). Fix the date and time, then connect to the internet to verify.'};
+  L.maxSeen=Math.max(L.maxSeen||0,nowPhone);leaseSet(L);
+  const trusted=nowPhone+(L.offset||0);
+  if(L.until&&leaseDate(trusted,L.tz)>L.until)return {ok:false,msg:'Your plan ended on '+L.until+'. Connect to the internet and ask the app owner to renew it.'};
+  if(trusted-(L.serverAt||0)>LEASE_DAYS*86400000)return {ok:false,msg:'Please connect to the internet once to verify your plan. It must be checked at least every '+LEASE_DAYS+' days.'};
+  return {ok:true};
+}
+async function accessCheck(){
+  try{
+    const u=getScanUrl();
+    if(!scanUrlOk(u)||!GS.token||!navigator.onLine)return leaseCheck();
+    const r=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'status',token:GS.token})});
+    const j=await r.json();
+    if(j&&j.ok&&j.status){
+      const now=Date.now();
+      leaseSet({email:j.email||'',until:j.until||'',tz:j.tz||'Asia/Dhaka',serverAt:j.serverTime||now,offset:(j.serverTime||now)-now,maxSeen:now});
+      return {ok:true};
+    }
+    if(j&&(j.code==='NOT_ALLOWED'||j.code==='EXPIRED')){try{localStorage.removeItem(LEASE_KEY);}catch(e){}return {ok:false,msg:j.error||'This account does not have access to Pharmacy Manager.'};}
+  }catch(e){}
+  return leaseCheck();
+}
+function gdForceOut(){
+  const t=GS.token;GS.token=null;GS.exp=0;try{sessionStorage.removeItem('pm_gtok');}catch(e){}
+  try{if(t&&gisReady())google.accounts.oauth2.revoke(t,()=>{});}catch(e){}
+  GS.signed=false;GS.email='';GS.meta={};GS.conflict=null;GS.authLost=false;GS.waiting=false;GS.snaps=null;GS.silentNext=0;
+  ['pm_gsigned','pm_gemail','pm_sync'].forEach(k=>lsSet(k,null));
+  clearTimeout(GS.timer);clearInterval(GS.poll);GS.poll=null;if(GS.cmodal)closeModal(GS.cmodal);
+  setSync('off');
+}
 function loginGateNeeded(){return location.protocol!=='file:'&&!!clientId()&&!GS.signed;}
 function loginGateShow(err){
   const el=$('#loginScreen');if(!el)return;
@@ -2542,6 +2819,8 @@ function loginGateShow(err){
     try{
       await loadGIS();
       await requestToken('select_account');
+      const acc=await accessCheck();
+      if(!acc.ok){gdForceOut();btn.disabled=false;btn.textContent='Sign in with Google';msg.className='hint bad';msg.textContent=acc.msg;return;}
       GS.signed=true;lsSet('pm_gsigned','1');
       await gdWhoAmI();
       gdStartTimers();setSync('syncing');
@@ -2614,9 +2893,10 @@ function gdInit(){if(GS.inited)return;GS.inited=true;
   loginGateHide();
   try{const t=JSON.parse(sessionStorage.getItem('pm_gtok')||'null');if(t&&t.t&&t.exp>Date.now()+60000){GS.token=t.t;GS.exp=t.exp;}}catch(e){}
   GS.state=navigator.onLine?'syncing':'offline';gdStartTimers();
-  if(!navigator.onLine)return;
+  if(!navigator.onLine){const lc=leaseCheck();if(!lc.ok){gdForceOut();loginGateShow(lc.msg);}return;}
   (async()=>{try{await loadGIS();}catch(e){gdFail(e);return;}      /* load Google's script first so a later tap can open the sign-in at once */
     await syncRun();                                               /* gets a token silently if needed; on failure shows the small chip */
+    if(GS.token){const acc=await accessCheck();if(!acc.ok){gdForceOut();loginGateShow(acc.msg);return;}}
     if(!GS.email&&GS.token)gdWhoAmI().then(()=>syncUI());})();}
 
 /* ============ App updates (service worker) ============ */
